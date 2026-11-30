@@ -7,6 +7,7 @@ services:
       APPLY_SUPPORTED: "0"
 
   caddy:
+    image: ghcr.io/local/mdmesh-web:digiparts-v1
     networks:
       - default
       - proxy
