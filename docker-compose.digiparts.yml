@@ -5,3 +5,13 @@ services:
     environment:
       AUTO_UPDATE: "0"
       APPLY_SUPPORTED: "0"
+
+  caddy:
+    networks:
+      - default
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: proxy
