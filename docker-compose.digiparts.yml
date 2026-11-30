@@ -1,0 +1,7 @@
+services:
+  supervisor:
+    volumes: !override
+      - backups:/backups
+    environment:
+      AUTO_UPDATE: "0"
+      APPLY_SUPPORTED: "0"
