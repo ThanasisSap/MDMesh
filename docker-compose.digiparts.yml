@@ -5,11 +5,13 @@ services:
     environment:
       AUTO_UPDATE: "0"
       APPLY_SUPPORTED: "0"
+      CURRENT_VERSION: "0.6.0"
 
   caddy:
-    image: ghcr.io/local/mdmesh-web:digiparts-v2
+    image: ghcr.io/local/mdmesh-web:0.6.0-digiparts
     build:
       args:
+        VITE_APP_VERSION: "0.6.0"
         VITE_AGENT_PACKAGE: "com.mdmesh.agent"
         VITE_AGENT_CHECKSUM: "P0s1coXolfDwvZD-X6DNHVMM2tVaSM9oiAl9UIMCxfw"
         VITE_AGENT_APK_URL: "/files/agent.apk"
