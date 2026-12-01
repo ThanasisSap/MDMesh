@@ -16,7 +16,8 @@ const SIGNATURE_CHECKSUM = env.VITE_AGENT_CHECKSUM || 'YMEWhg_-ydciRFgtdOZbQ-W_a
 
 /** Server origin — same-origin in production (Caddy serves the SPA and proxies the API). */
 export function serverBaseUrl(): string {
-  return window.location.origin;
+  return env.VITE_DEVICE_BASE_URL?.trim().replace(/\/+$/, '')
+    || window.location.origin;
 }
 
 export function agentApkUrl(): string {
