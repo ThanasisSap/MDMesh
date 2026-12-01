@@ -469,8 +469,17 @@ private fun toggleBluetooth() {
             userManager?.hasUserRestriction(UserManager.DISALLOW_BLUETOOTH) == true ->
                 "Bluetooth blocked by policy"
 
-            adapter == null ->
-                "Bluetooth unavailable"
+          adapter == null ->
+    "Bluetooth unavailable"
+
+Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+    ContextCompat.checkSelfPermission(
+        this,
+        android.Manifest.permission.BLUETOOTH_CONNECT
+    ) != android.content.pm.PackageManager.PERMISSION_GRANTED ->
+    "Bluetooth permission not granted"
+
+
 
             adapter.isEnabled ->
                 if (adapter.disable()) {
