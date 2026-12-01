@@ -9,6 +9,7 @@ WORKDIR /web
 ARG VITE_AGENT_PACKAGE
 ARG VITE_AGENT_CHECKSUM
 ARG VITE_AGENT_APK_URL
+ARG VITE_DEVICE_BASE_URL
 # Build version, baked so the open console can detect it lags a freshly-deployed one (ReloadPrompt).
 ARG VITE_APP_VERSION=dev
 ENV VITE_AGENT_PACKAGE=$VITE_AGENT_PACKAGE \
