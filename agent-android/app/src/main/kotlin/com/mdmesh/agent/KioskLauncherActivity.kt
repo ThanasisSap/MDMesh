@@ -430,20 +430,27 @@ class KioskLauncherActivity : ComponentActivity() {
 
     /** What the launcher's views can do. The exit goes through [promptExit] and the PIN check, as always. */
     private inner class Actions : KioskRenderer.Actions {
-        override fun openApp(packageName: String) {
-            runCatching { launchIntentFor(packageName)?.let { startActivity(it) } }
-        }
 
-        override fun openAgain() {
-            val p = active ?: return
-            returns.retry()
-            show(p)
-        }
-
-        override fun requestExit() {
-            active?.let(::promptExit)
+    override fun openApp(packageName: String) {
+        runCatching {
+            launchIntentFor(packageName)?.let { startActivity(it) }
         }
     }
+
+    override fun openAgain() {
+        val p = active ?: return
+        returns.retry()
+        show(p)
+    }
+
+    override fun requestExit() {
+        active?.let(::promptExit)
+    }
+
+    override fun toggleBluetooth() {
+        this@KioskLauncherActivity.toggleBluetooth()
+    }
+}
         override fun toggleBluetooth() {
             this@KioskLauncherActivity.toggleBluetooth()
     }
