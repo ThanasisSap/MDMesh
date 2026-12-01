@@ -55,7 +55,6 @@ import javax.inject.Inject
 import android.bluetooth.BluetoothManager
 import android.app.admin.DevicePolicyManager
 import android.os.UserManager
-import android.widget.Toast
 
 /**
  * MDMesh kiosk HOME. This is the device's persistent launcher (`CATEGORY_HOME`), repointed to
@@ -215,7 +214,7 @@ class KioskLauncherActivity : ComponentActivity() {
             addDataScheme("package")
         }
         // Package broadcasts are protected (only the system sends them). Not exported on 33+, where a flag is
-        // required; before 33 a plain registration, rather than ContextCompat's permission-guarded one.
+        // required; before 33 a plain registration, rather than Context Compat's permission-guarded one.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(packageChanges, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
@@ -451,7 +450,7 @@ class KioskLauncherActivity : ComponentActivity() {
         this@KioskLauncherActivity.toggleBluetooth()
     }
 }
-      
+
     /** Which boot this is: a saved crash-loop hold belongs to the boot it started in. */
     private fun bootCount(): Long = Boot.count(this)
 @Suppress("DEPRECATION")
@@ -462,9 +461,7 @@ private fun toggleBluetooth() {
         val manager = getSystemService(BluetoothManager::class.java)
         val adapter = manager?.adapter
 
-        val message = when {
-            dpm?.isDeviceOwnerApp(packageName) != true ->
-                "Device Owner required"
+        val message = when { dpm?.isDeviceOwnerApp(packageName) != true -> "Device Owner required"
 
             userManager?.hasUserRestriction(UserManager.DISALLOW_BLUETOOTH) == true ->
                 "Bluetooth blocked by policy"
@@ -496,11 +493,11 @@ Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 }
         }
 
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        showBluetoothMessage(message)
 
     }.onFailure { error ->
         Log.w(TAG, "Bluetooth toggle failed", error)
-        Toast.makeText(this, "Bluetooth error", Toast.LENGTH_SHORT).show()
+        showBluetoothMessage("Bluetooth error")
     }
 }
     private fun startLockTaskSafely() {
@@ -672,4 +669,20 @@ Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         /** Saved-state key of [unavailableFor]. */
         const val UNAVAILABLE_FOR_KEY = "exitUnavailableFor"
     }
+
+    private fun showBluetoothMessage(message: String) {
+        val spec = MdmDialog.Spec(
+            title = "Bluetooth",
+            message = message,
+            confirm = getString(R.string.action_ok),
+            icon = R.drawable.ic_v2_warning,
+        )
+
+        val dialog = MdmDialog.create(this, spec) {
+            it.dismiss()
+        }
+
+        dialogs.show("bluetoothMessage", dialog)
+    }
 }
+

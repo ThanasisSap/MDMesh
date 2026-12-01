@@ -32,6 +32,7 @@ class GestureCornerTest {
             override fun openApp(packageName: String) = Unit
             override fun openAgain() = Unit
             override fun requestExit() { exits++ }
+            override fun toggleBluetooth() = Unit
         }
         val s = A11yScreens()
         KioskRenderer(a, actions).render(
