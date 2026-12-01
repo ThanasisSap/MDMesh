@@ -451,54 +451,42 @@ class KioskLauncherActivity : ComponentActivity() {
     private fun bootCount(): Long = Boot.count(this)
 @Suppress("DEPRECATION")
 private fun toggleBluetooth() {
-    try {
+    runCatching {
         val dpm = getSystemService(DevicePolicyManager::class.java)
         val userManager = getSystemService(UserManager::class.java)
-
-        if (dpm?.isDeviceOwnerApp(packageName) != true) {
-            Toast.makeText(this, "Device Owner required", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        if (userManager?.hasUserRestriction(UserManager.DISALLOW_BLUETOOTH) == true) {
-            Toast.makeText(this, "Bluetooth blocked by policy", Toast.LENGTH_SHORT).show()
-            return
-        }
-
         val manager = getSystemService(BluetoothManager::class.java)
         val adapter = manager?.adapter
 
-        if (adapter == null) {
-            Toast.makeText(this, "Bluetooth unavailable", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val message = when {
+            dpm?.isDeviceOwnerApp(packageName) != true ->
+                "Device Owner required"
 
-        val enabled = adapter.isEnabled
+            userManager?.hasUserRestriction(UserManager.DISALLOW_BLUETOOTH) == true ->
+                "Bluetooth blocked by policy"
 
-        val success = if (enabled) {
-            adapter.disable()
-        } else {
-            adapter.enable()
-        }
+            adapter == null ->
+                "Bluetooth unavailable"
 
-        val message = if (!success) {
-            "Bluetooth operation failed"
-        } else if (enabled) {
-            "Turning Bluetooth off..."
-        } else {
-            "Turning Bluetooth on..."
+            adapter.isEnabled ->
+                if (adapter.disable()) {
+                    "Turning Bluetooth off..."
+                } else {
+                    "Bluetooth operation failed"
+                }
+
+            else ->
+                if (adapter.enable()) {
+                    "Turning Bluetooth on..."
+                } else {
+                    "Bluetooth operation failed"
+                }
         }
 
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
-    } catch (e: Exception) {
-        Log.w(TAG, "Bluetooth toggle failed", e)
-
-        Toast.makeText(
-            this,
-            "Bluetooth error",
-            Toast.LENGTH_SHORT
-        ).show()
+    }.onFailure { error ->
+        Log.w(TAG, "Bluetooth toggle failed", error)
+        Toast.makeText(this, "Bluetooth error", Toast.LENGTH_SHORT).show()
     }
 }
     private fun startLockTaskSafely() {
