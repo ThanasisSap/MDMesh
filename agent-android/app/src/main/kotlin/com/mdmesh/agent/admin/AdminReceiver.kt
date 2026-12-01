@@ -127,27 +127,27 @@ private fun grantBluetoothAccess(context: Context) {
     runCatching {
         val dpm = context.getSystemService(
             Context.DEVICE_POLICY_SERVICE
-        ) as? DevicePolicyManager ?: return
+        ) as? DevicePolicyManager ?: return@runCatching
 
         val pkg = context.packageName
 
-        if (!dpm.isDeviceOwnerApp(pkg)) return
+        if (dpm.isDeviceOwnerApp(pkg)) {
+            val admin = componentName(context)
 
-        val admin = componentName(context)
+            val permissions = listOf(
+                android.Manifest.permission.BLUETOOTH_CONNECT,
+                android.Manifest.permission.BLUETOOTH_SCAN
+            )
 
-        val permissions = listOf(
-            android.Manifest.permission.BLUETOOTH_CONNECT,
-            android.Manifest.permission.BLUETOOTH_SCAN
-        )
-
-        permissions.forEach { perm ->
-            runCatching {
-                dpm.setPermissionGrantState(
-                    admin,
-                    pkg,
-                    perm,
-                    DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
-                )
+            permissions.forEach { perm ->
+                runCatching {
+                    dpm.setPermissionGrantState(
+                        admin,
+                        pkg,
+                        perm,
+                        DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+                    )
+                }
             }
         }
     }
