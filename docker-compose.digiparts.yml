@@ -8,13 +8,14 @@ services:
       CURRENT_VERSION: "0.6.0"
 
   caddy:
-    image: ghcr.io/local/mdmesh-web:0.6.0-digiparts
+    image: ghcr.io/local/mdmesh-web:0.6.0-digiparts-v2
     build:
       args:
         VITE_APP_VERSION: "0.6.0"
         VITE_AGENT_PACKAGE: "com.mdmesh.agent"
         VITE_AGENT_CHECKSUM: "P0s1coXolfDwvZD-X6DNHVMM2tVaSM9oiAl9UIMCxfw"
         VITE_AGENT_APK_URL: "/files/agent.apk"
+        VITE_DEVICE_BASE_URL: "${VITE_DEVICE_BASE_URL:-https://mdm.dpon.gr}"
     networks:
       - default
       - proxy
