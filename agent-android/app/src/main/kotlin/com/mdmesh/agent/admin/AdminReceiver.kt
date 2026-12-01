@@ -153,7 +153,25 @@ private fun grantBluetoothAccess(context: Context) {
     }
 }
 
-    private fun extrasToken(intent: Intent): String? = extrasString(intent, EXTRA_ENROLL_TOKEN)
+       private fun protectAgentProcess(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+
+        runCatching {
+            val dpm = context.getSystemService(
+                Context.DEVICE_POLICY_SERVICE
+            ) as? DevicePolicyManager ?: return@runCatching
+
+            if (dpm.isDeviceOwnerApp(context.packageName)) {
+                dpm.setUserControlDisabledPackages(
+                    componentName(context),
+                    listOf(context.packageName)
+                )
+            }
+        }
+    }
+
+    private fun extrasToken(intent: Intent): String? =
+        extrasString(intent, EXTRA_ENROLL_TOKEN)
 
     @Suppress("DEPRECATION") // typed getParcelableExtra is API 33+; we support minSdk 24
     private fun extrasString(intent: Intent, key: String): String? {
