@@ -451,9 +451,7 @@ class KioskLauncherActivity : ComponentActivity() {
         this@KioskLauncherActivity.toggleBluetooth()
     }
 }
-        override fun toggleBluetooth() {
-            this@KioskLauncherActivity.toggleBluetooth()
-    }
+      
     /** Which boot this is: a saved crash-loop hold belongs to the boot it started in. */
     private fun bootCount(): Long = Boot.count(this)
 @Suppress("DEPRECATION")
