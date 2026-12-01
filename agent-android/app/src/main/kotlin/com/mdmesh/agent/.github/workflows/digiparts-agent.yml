@@ -2,7 +2,10 @@ name: DigiParts Android Agent
 
 on:
   workflow_dispatch:
-
+  push:
+    branches:
+      - DigiParts-Kiosk
+      
 permissions:
   contents: read
 
