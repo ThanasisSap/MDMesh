@@ -52,6 +52,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
 import javax.inject.Inject
+import android.bluetooth.BluetoothManager
+import android.app.admin.DevicePolicyManager
+import android.os.UserManager
+import android.widget.Toast
 
 /**
  * MDMesh kiosk HOME. This is the device's persistent launcher (`CATEGORY_HOME`), repointed to
@@ -443,7 +447,58 @@ class KioskLauncherActivity : ComponentActivity() {
 
     /** Which boot this is: a saved crash-loop hold belongs to the boot it started in. */
     private fun bootCount(): Long = Boot.count(this)
+@Suppress("DEPRECATION")
+private fun toggleBluetooth() {
+    try {
+        val dpm = getSystemService(DevicePolicyManager::class.java)
+        val userManager = getSystemService(UserManager::class.java)
 
+        if (dpm?.isDeviceOwnerApp(packageName) != true) {
+            Toast.makeText(this, "Device Owner required", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (userManager?.hasUserRestriction(UserManager.DISALLOW_BLUETOOTH) == true) {
+            Toast.makeText(this, "Bluetooth blocked by policy", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val manager = getSystemService(BluetoothManager::class.java)
+        val adapter = manager?.adapter
+
+        if (adapter == null) {
+            Toast.makeText(this, "Bluetooth unavailable", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val enabled = adapter.isEnabled
+
+        val success = if (enabled) {
+            adapter.disable()
+        } else {
+            adapter.enable()
+        }
+
+        val message = if (!success) {
+            "Bluetooth operation failed"
+        } else if (enabled) {
+            "Turning Bluetooth off..."
+        } else {
+            "Turning Bluetooth on..."
+        }
+
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    } catch (e: Exception) {
+        Log.w(TAG, "Bluetooth toggle failed", e)
+
+        Toast.makeText(
+            this,
+            "Bluetooth error",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+}
     private fun startLockTaskSafely() {
         runCatching {
             val am = getSystemService(ActivityManager::class.java)
