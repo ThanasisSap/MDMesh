@@ -24,12 +24,11 @@ import kotlin.math.roundToInt
 class KioskRenderer(private val activity: ComponentActivity, private val actions: Actions) {
 
     /** What the launcher's views can ask for; KioskLauncherActivity decides. */
-  interface Actions {
-    fun openApp(packageName: String)
-    fun openAgain()
-    fun requestExit()
-    fun toggleBluetooth()
-}
+    interface Actions {
+        fun openApp(packageName: String)
+        fun openAgain()
+        fun requestExit()
+    }
 
     private val root = FrameLayout(activity).apply {
         layoutParams = ViewGroup.LayoutParams(MATCH, MATCH)
@@ -152,13 +151,6 @@ class KioskRenderer(private val activity: ComponentActivity, private val actions
             val header = v.text(activity.getString(R.string.kiosk_header), TITLE_SP, v.palette.text, true)
             ViewCompat.setAccessibilityHeading(header, true)
             addView(v.inGutter(header, 0))
-            val bluetoothButton = v.outlinedButton("Bluetooth ON / OFF").apply {
-            setOnClickListener {
-                actions.toggleBluetooth()
-                }
-            }
-
-            addView(v.inGutter(bluetoothButton, v.dp(SPACE_16)))
             s.missingApp?.let { pkg ->
                 val notice = v.emptyNotice(activity.getString(R.string.kiosk_app_missing, pkg))
                 addView(v.inGutter(notice, v.dp(SPACE_16)))
