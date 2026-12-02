@@ -1,0 +1,26 @@
+services:
+  supervisor:
+    volumes: !override
+      - backups:/backups
+    environment:
+      AUTO_UPDATE: "0"
+      APPLY_SUPPORTED: "0"
+      CURRENT_VERSION: "0.6.2"
+
+  caddy:
+    image: ghcr.io/local/mdmesh-web:0.6.2-digiparts-v1
+    build:
+      args:
+        VITE_APP_VERSION: "0.6.2"
+        VITE_AGENT_PACKAGE: "com.mdmesh.agent"
+        VITE_AGENT_CHECKSUM: "P0s1coXolfDwvZD-X6DNHVMM2tVaSM9oiAl9UIMCxfw"
+        VITE_AGENT_APK_URL: "/files/agent.apk"
+        VITE_DEVICE_BASE_URL: "${VITE_DEVICE_BASE_URL:-https://mdm.dpon.gr}"
+    networks:
+      - default
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: proxy
