@@ -32,6 +32,7 @@ class AdminReceiver : DeviceAdminReceiver() {
         // Admin (and, when provisioned this way, Device Owner) is now active.
         setStableOrganizationId(context)
         grantLocationAccess(context)
+        grantBluetoothAccess(context)
         protectAgentProcess(context)
         CheckInWorker.schedule(context)
     }
@@ -42,6 +43,7 @@ class AdminReceiver : DeviceAdminReceiver() {
         // is populated before the first check-in reports the hardware id (see HardwareIdCollector).
         setStableOrganizationId(context)
         grantLocationAccess(context)
+        grantBluetoothAccess(context)
         protectAgentProcess(context)
         // Capture the server URL from the QR bundle BEFORE any check-in, so one prebuilt APK can
         // serve any deployment (it falls back to the baked URL only when absent — dev/ADB).
@@ -116,17 +118,60 @@ class AdminReceiver : DeviceAdminReceiver() {
      * apps. A force-stopped app receives NO broadcasts — not even BOOT_COMPLETED — which severs
      * management permanently until someone taps the app. API 30+; idempotent.
      */
-    private fun protectAgentProcess(context: Context) {
+/**
+ * DigiParts: Grant Bluetooth permissions as Device Owner.
+ */
+private fun grantBluetoothAccess(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+
+    runCatching {
+        val dpm = context.getSystemService(
+            Context.DEVICE_POLICY_SERVICE
+        ) as? DevicePolicyManager ?: return@runCatching
+
+        val pkg = context.packageName
+
+        if (dpm.isDeviceOwnerApp(pkg)) {
+            val admin = componentName(context)
+
+            val permissions = listOf(
+                android.Manifest.permission.BLUETOOTH_CONNECT,
+                android.Manifest.permission.BLUETOOTH_SCAN
+            )
+
+            permissions.forEach { perm ->
+                runCatching {
+                    dpm.setPermissionGrantState(
+                        admin,
+                        pkg,
+                        perm,
+                        DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+                    )
+                }
+            }
+        }
+    }
+}
+
+       private fun protectAgentProcess(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+
         runCatching {
-            val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
-                ?: return
-            if (!dpm.isDeviceOwnerApp(context.packageName)) return
-            dpm.setUserControlDisabledPackages(componentName(context), listOf(context.packageName))
+            val dpm = context.getSystemService(
+                Context.DEVICE_POLICY_SERVICE
+            ) as? DevicePolicyManager ?: return@runCatching
+
+            if (dpm.isDeviceOwnerApp(context.packageName)) {
+                dpm.setUserControlDisabledPackages(
+                    componentName(context),
+                    listOf(context.packageName)
+                )
+            }
         }
     }
 
-    private fun extrasToken(intent: Intent): String? = extrasString(intent, EXTRA_ENROLL_TOKEN)
+    private fun extrasToken(intent: Intent): String? =
+        extrasString(intent, EXTRA_ENROLL_TOKEN)
 
     @Suppress("DEPRECATION") // typed getParcelableExtra is API 33+; we support minSdk 24
     private fun extrasString(intent: Intent, key: String): String? {

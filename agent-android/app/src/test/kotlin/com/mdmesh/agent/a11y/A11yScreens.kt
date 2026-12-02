@@ -304,6 +304,7 @@ class A11yScreens {
         override fun openApp(packageName: String) = Unit
         override fun openAgain() = Unit
         override fun requestExit() = Unit
+        override fun toggleBluetooth() = Unit
     }
 
     private companion object {
