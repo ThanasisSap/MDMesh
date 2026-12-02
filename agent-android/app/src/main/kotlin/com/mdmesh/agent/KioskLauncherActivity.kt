@@ -52,9 +52,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
 import javax.inject.Inject
-import android.bluetooth.BluetoothManager
-import android.app.admin.DevicePolicyManager
-import android.os.UserManager
 
 /**
  * MDMesh kiosk HOME. This is the device's persistent launcher (`CATEGORY_HOME`), repointed to
@@ -214,7 +211,7 @@ class KioskLauncherActivity : ComponentActivity() {
             addDataScheme("package")
         }
         // Package broadcasts are protected (only the system sends them). Not exported on 33+, where a flag is
-        // required; before 33 a plain registration, rather than Context Compat's permission-guarded one.
+        // required; before 33 a plain registration, rather than ContextCompat's permission-guarded one.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(packageChanges, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
@@ -429,77 +426,24 @@ class KioskLauncherActivity : ComponentActivity() {
 
     /** What the launcher's views can do. The exit goes through [promptExit] and the PIN check, as always. */
     private inner class Actions : KioskRenderer.Actions {
+        override fun openApp(packageName: String) {
+            runCatching { launchIntentFor(packageName)?.let { startActivity(it) } }
+        }
 
-    override fun openApp(packageName: String) {
-        runCatching {
-            launchIntentFor(packageName)?.let { startActivity(it) }
+        override fun openAgain() {
+            val p = active ?: return
+            returns.retry()
+            show(p)
+        }
+
+        override fun requestExit() {
+            active?.let(::promptExit)
         }
     }
-
-    override fun openAgain() {
-        val p = active ?: return
-        returns.retry()
-        show(p)
-    }
-
-    override fun requestExit() {
-        active?.let(::promptExit)
-    }
-
-    override fun toggleBluetooth() {
-        this@KioskLauncherActivity.toggleBluetooth()
-    }
-}
 
     /** Which boot this is: a saved crash-loop hold belongs to the boot it started in. */
     private fun bootCount(): Long = Boot.count(this)
-@Suppress("DEPRECATION")
-private fun toggleBluetooth() {
-    runCatching {
-        val dpm = getSystemService(DevicePolicyManager::class.java)
-        val userManager = getSystemService(UserManager::class.java)
-        val manager = getSystemService(BluetoothManager::class.java)
-        val adapter = manager?.adapter
 
-        val message = when { dpm?.isDeviceOwnerApp(packageName) != true -> "Device Owner required"
-
-            userManager?.hasUserRestriction(UserManager.DISALLOW_BLUETOOTH) == true ->
-                "Bluetooth blocked by policy"
-
-          adapter == null ->
-    "Bluetooth unavailable"
-
-Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-    ContextCompat.checkSelfPermission(
-        this,
-        android.Manifest.permission.BLUETOOTH_CONNECT
-    ) != android.content.pm.PackageManager.PERMISSION_GRANTED ->
-    "Bluetooth permission not granted"
-
-
-
-            adapter.isEnabled ->
-                if (adapter.disable()) {
-                    "Turning Bluetooth off..."
-                } else {
-                    "Bluetooth operation failed"
-                }
-
-            else ->
-                if (adapter.enable()) {
-                    "Turning Bluetooth on..."
-                } else {
-                    "Bluetooth operation failed"
-                }
-        }
-
-        showBluetoothMessage(message)
-
-    }.onFailure { error ->
-        Log.w(TAG, "Bluetooth toggle failed", error)
-        showBluetoothMessage("Bluetooth error")
-    }
-}
     private fun startLockTaskSafely() {
         runCatching {
             val am = getSystemService(ActivityManager::class.java)
@@ -669,20 +613,4 @@ Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         /** Saved-state key of [unavailableFor]. */
         const val UNAVAILABLE_FOR_KEY = "exitUnavailableFor"
     }
-
-    private fun showBluetoothMessage(message: String) {
-        val spec = MdmDialog.Spec(
-            title = "Bluetooth",
-            message = message,
-            confirm = getString(R.string.action_ok),
-            icon = R.drawable.ic_v2_warning,
-        )
-
-        val dialog = MdmDialog.create(this, spec) {
-            it.dismiss()
-        }
-
-        dialogs.show("bluetoothMessage", dialog)
-    }
 }
-

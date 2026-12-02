@@ -4,8 +4,6 @@ import { listConfigurationNames, type ConfigurationSummary } from '../api/config
 import { getAppConfigLinks, updateAppConfigLinks, type AppConfigLink } from '../api/applications';
 import { installApp } from '../api/commands';
 import type { DeployModes, DeploySubject } from '../data/apps';
-import { presenceOf } from '../data/fleetHealth';
-import { useNow } from '../data/useNow';
 import { useToast } from './toast';
 import { Button } from './Button';
 import { Field } from './Field';
@@ -13,11 +11,19 @@ import { Checkbox, SearchInput, Select } from './Input';
 import { Modal } from './Modal';
 import { RelativeTime } from './RelativeTime';
 import { SkeletonRows } from './Skeleton';
-import { STATUS_META, StatusDot } from './Status';
+import { StatusDot, type StatusTone } from './Status';
 import { TabPanel, Tabs } from './Tabs';
 import './DeployModal.css';
 
 type Mode = 'device' | 'config';
+
+/** Device check-in recency (the server's statusCode colour) as a shape-coded mark + word. */
+const PRESENCE: Record<string, { tone: StatusTone; label: string }> = {
+  green: { tone: 'ok', label: 'Online' },
+  yellow: { tone: 'idle', label: 'Idle' },
+  red: { tone: 'idle', label: 'Offline' },
+};
+const UNKNOWN = { tone: 'idle' as StatusTone, label: 'Unknown' };
 
 /**
  * Deploy dialog (classic components/DeployModal): push the app to any number of devices now, or add it to a
@@ -54,7 +60,6 @@ export function DeployModal({
   const [runAfter, setRunAfter] = useState(false);
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState(false);
-  const now = useNow(30_000);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,9 +85,7 @@ export function DeployModal({
     return list.filter((d) => `${d.number ?? ''} ${d.description ?? ''}`.toLowerCase().includes(q));
   }, [devices, filter]);
 
-  // A wiped device erased itself: there is nothing to install on, so it can't be picked (as on the Devices page).
-  const pickable = useMemo(() => shown.filter((d) => d.wipedAt == null), [shown]);
-  const allShownPicked = pickable.length > 0 && pickable.every((d) => picked.has(d.number));
+  const allShownPicked = shown.length > 0 && shown.every((d) => picked.has(d.number));
 
   function toggle(num: string) {
     setPicked((prev) => {
@@ -96,7 +99,7 @@ export function DeployModal({
   function toggleShown() {
     setPicked((prev) => {
       const next = new Set(prev);
-      for (const d of pickable) {
+      for (const d of shown) {
         if (allShownPicked) next.delete(d.number);
         else next.add(d.number);
       }
@@ -231,11 +234,11 @@ export function DeployModal({
                 value={filter}
                 onChange={setFilter}
               />
-              {pickable.length > 0 ? (
+              {shown.length > 0 ? (
                 <Checkbox
-                  label={allShownPicked ? 'Clear shown' : `Select all ${pickable.length} shown`}
+                  label={allShownPicked ? 'Clear shown' : `Select all ${shown.length} shown`}
                   checked={allShownPicked}
-                  indeterminate={!allShownPicked && pickable.some((d) => picked.has(d.number))}
+                  indeterminate={!allShownPicked && shown.some((d) => picked.has(d.number))}
                   onChange={toggleShown}
                 />
               ) : null}
@@ -252,18 +255,13 @@ export function DeployModal({
                   </li>
                 ) : (
                   shown.map((d) => {
-                    // As on the Devices page, without its configuration check (this dialog doesn't load it).
-                    const presence = STATUS_META[presenceOf(d.lastUpdate, false, now, d.wipedAt)];
+                    const p = (d.statusCode && PRESENCE[d.statusCode]) || UNKNOWN;
                     return (
                       <li key={d.id}>
                         <label className="v2-deploy__row">
-                          <Checkbox
-                            checked={picked.has(d.number)}
-                            disabled={d.wipedAt != null}
-                            onChange={() => toggle(d.number)}
-                          />
-                          <StatusDot tone={presence.tone} shape={presence.shape} />
-                          <span className="v2-visually-hidden">{presence.label}, </span>
+                          <Checkbox checked={picked.has(d.number)} onChange={() => toggle(d.number)} />
+                          <StatusDot tone={p.tone} />
+                          <span className="v2-visually-hidden">{p.label}, </span>
                           <span className="v2-deploy__num">{d.number || '—'}</span>
                           <span className="v2-deploy__desc">{d.description}</span>
                           <RelativeTime className="v2-deploy__seen" value={d.lastUpdate} />

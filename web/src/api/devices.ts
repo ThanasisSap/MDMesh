@@ -44,8 +44,7 @@ export interface DeviceView {
   mdmMode?: boolean;
   kioskMode?: boolean;
   launcherVersion?: string;
-  /** The legacy API's check-in colour (green | yellow | red). The console doesn't read it: presence is
-   *  data/fleetHealth.ts presenceOf. */
+  /** Status colour: green | red | yellow | brown | grey. */
   statusCode?: string;
   /** Stable per-device hardware id (enrollment-specific id / ANDROID_ID). Shared
    *  values across rows indicate the same physical device enrolled more than once. */
