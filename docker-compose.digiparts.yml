@@ -13,8 +13,8 @@ services:
       args:
         VITE_APP_VERSION: "0.6.0"
         VITE_AGENT_PACKAGE: "com.mdmesh.agent"
-        VITE_AGENT_CHECKSUM: "P0s1coXolfDwvZD-X6DNHVMM2tVaSM9oiAl9UIMCxfw"
-        VITE_AGENT_APK_URL: "/files/agent.apk"
+        VITE_AGENT_CHECKSUM: "OrY4ri2E7K0cuFd_WUXpBYvzRnQamln93hGdCDhA24E"
+        VITE_AGENT_APK_URL: "/files/digiparts-agent-release.apk"
         VITE_DEVICE_BASE_URL: "${VITE_DEVICE_BASE_URL:-https://mdm.dpon.gr}"
     networks:
       - default
