@@ -53,6 +53,20 @@ to the same server without special-casing. Unknown command types degrade to
 
 ## Build
 
+### Temporary DND diagnostic
+
+The temporary `TEST_ENABLED` switch in `DndDiagnostic.kt` enables the experiment in all builds. Open the agent's
+status screen and use the prompt to grant notification policy access in Android Settings. While the
+agent foreground service is running, the diagnostic records the initial interruption filter and
+tries to request `ALL` once when a new active filter is observed. It logs the actual filter before,
+immediately after and one second after the request under `DIGIPARTS_DND_TEST`. An already active
+filter at service startup is only logged; turn DND off before testing a new activation. The request
+may not turn off a user or system DND mode. It is an after-the-fact experiment, not a DND block.
+Set `TEST_ENABLED` to false to disable it before building.
+
+The debug APK has the separate application ID `com.mdmesh.agent.debug` and the debug signing key.
+It cannot update or inherit the Device Owner status of a differently identified or signed release.
+
 ```bash
 ./gradlew assembleDebug                                      # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew detekt assembleDebug lintDebug testDebugUnitTest assembleDebugAndroidTest :proto:test   # what CI runs (T0)

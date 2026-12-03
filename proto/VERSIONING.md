@@ -34,6 +34,7 @@ version; one cut from `main` would take the open row with it, and the next featu
 
 | version | release | notes |
 |---------|---------|-------|
+| 1.13 | Unreleased | Optional capability-gated `config.apply.appRestrictions` package block/hide section and per-package outcomes; an empty object releases previous restrictions. |
 | 1.1 | v0.3.0 | config.apply command + device.configApply capability (additive) |
 | 1.2 | v0.3.2 | config.apply `factoryReset` policy key + `factoryReset` policy capability (additive) |
 | 1.3 | v0.3.3 | config.apply `safeBoot` policy key + `safeBoot` policy capability (additive; older agents report the key `unsupported`); check-in response `installIntegrity` and `resultsAccepted` (additive; absent `resultsAccepted` = all results taken) |

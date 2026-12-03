@@ -40,6 +40,7 @@ function words(key: string): string {
  * "Kiosk protection", a server plugin's `policies.x.netaccess.blockTethering` → "netaccess: block tethering".
  */
 export function outcomeKeyLabel(key: string): string {
+  if (key.startsWith('appRestrictions.')) return `App restriction: ${key.slice('appRestrictions.'.length)}`;
   if (key.startsWith('appPermissions.')) {
     const rest = key.slice('appPermissions.'.length);
     const split = rest.indexOf('.android.permission.');

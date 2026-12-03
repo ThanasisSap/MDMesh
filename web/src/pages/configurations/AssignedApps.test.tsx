@@ -171,7 +171,7 @@ describe('assigned apps: search, filter and sort', () => {
     open();
     await loaded();
     const radios = within(filter()).getAllByRole('radio').map((r) => r.textContent);
-    expect(radios).toEqual(['All 10', 'Install 6', 'Do not install 2', 'Remove 2']);
+    expect(radios).toEqual(['All 10', 'Install 6', 'Do not install 2', 'Remove 2', 'Block 0', 'Hide 0']);
     pick(/^Remove/);
     expect(names()).toEqual(['Barcode Reader', 'Wallet']);
     expect(live().textContent).toBe('Showing 2 of 10 apps');
@@ -180,6 +180,18 @@ describe('assigned apps: search, filter and sort', () => {
     // Search and filter together.
     fireEvent.change(search(), { target: { value: 'teams' } });
     expect(names()).toEqual(['Microsoft Teams']);
+  });
+
+  it('edits and filters block and hide without changing other actions', async () => {
+    open();
+    await loaded();
+    chooseOption(actionOf('Chrome'), { value: '3' });
+    chooseOption(actionOf('Maps'), { value: '4' });
+    pick(/^Block/);
+    expect(names()).toEqual(['Chrome']);
+    pick(/^Hide/);
+    expect(names()).toEqual(['Maps']);
+    expect(saveBar()?.textContent).toContain('2 unsaved changes');
   });
 
   it('sorts by name, package and what happens on devices', async () => {
@@ -206,7 +218,7 @@ describe('assigned apps: search, filter and sort', () => {
     // Still there, with its new state; the counts follow the edit.
     expect(names()).toContain('Chrome');
     expect(selectValue(actionOf('Chrome'))).toBe('2');
-    expect(within(filter()).getAllByRole('radio').map((r) => r.textContent)).toEqual(['All 10', 'Install 5', 'Do not install 2', 'Remove 3']);
+    expect(within(filter()).getAllByRole('radio').map((r) => r.textContent)).toEqual(['All 10', 'Install 5', 'Do not install 2', 'Remove 3', 'Block 0', 'Hide 0']);
     expect(saveBar()?.textContent).toContain('1 unsaved change');
     // A new view files it by its new state.
     pick(/^Remove/);

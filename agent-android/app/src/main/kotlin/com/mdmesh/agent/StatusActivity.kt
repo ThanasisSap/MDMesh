@@ -1,9 +1,11 @@
 package com.mdmesh.agent
 
 import android.app.ActivityManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
@@ -12,6 +14,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.mdmesh.agent.service.CheckInService
+import com.mdmesh.agent.dnd.DndDiagnostic
 import com.mdmesh.agent.ui.DialogSlot
 import com.mdmesh.agent.ui.MdmDialog
 import com.mdmesh.agent.ui.StatusScreen
@@ -59,6 +62,25 @@ class StatusActivity : ComponentActivity() {
         // Start the near-real-time command channel (foreground poll loop). Starting from the
         // launcher activity keeps us in the foreground-start allowance on Android 12+.
         ContextCompat.startForegroundService(this, Intent(this, CheckInService::class.java))
+        if (DndDiagnostic.enabled && savedInstanceState == null &&
+            !getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
+        ) {
+            Log.i(DndDiagnostic.TAG, "Notification Policy Access missing; offering Settings")
+            val spec = MdmDialog.Spec(
+                title = "DND diagnostic",
+                message = "Grant MDMesh notification policy access to run the temporary DND test.",
+                confirm = "Open Settings",
+                cancel = getString(android.R.string.cancel),
+            )
+            val dialog = MdmDialog.create(this, spec) {
+                it.dismiss()
+                runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+                    .onFailure { error ->
+                        Log.e(DndDiagnostic.TAG, "Could not open notification policy access settings", error)
+                    }
+            }
+            dialogs.show(DIALOG_DND, dialog)
+        }
         // Reopen the confirmation a rotation closed, if returning is still possible (the button says so).
         dialogs.restore(savedInstanceState)
         if (dialogs.takeRestored() == DIALOG_RETURN && model.state.value.kiosk.returnEnabled) confirmReturnToKiosk()
@@ -72,6 +94,10 @@ class StatusActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (closedOverKiosk()) return
+        if (DndDiagnostic.enabled) {
+            val access = getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
+            Log.i(DndDiagnostic.TAG, "status resumed: policyAccess=$access")
+        }
         model.refresh()
     }
 
@@ -122,6 +148,7 @@ class StatusActivity : ComponentActivity() {
 
     companion object {
         private const val DIALOG_RETURN = "return"
+        private const val DIALOG_DND = "dnd"
         private const val TAG = "StatusActivity"
 
         /**

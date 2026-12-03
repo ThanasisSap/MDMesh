@@ -62,6 +62,7 @@ class ConfigApplier(
     /** Shared with the kiosk guard, the other writer of grant states ([PermissionGrantLock]). */
     private val grantLock: PermissionGrantLock = PermissionGrantLock(),
     private val userSetup: UserSetup = UserSetup.Complete,
+    private val appRestrictions: AppRestrictions? = null,
 ) {
     private val mutex = Mutex()
 
@@ -215,9 +216,20 @@ class ConfigApplier(
             }
         }
         applyAppPermissions(doc, previous, unreleased, outcomes)
+        applyAppRestrictions(doc, outcomes)
         val result = ConfigApplyResult(doc.revision, outcomes)
         if (persist && succeeded(result)) store.save(doc)
         return result
+    }
+
+    private fun applyAppRestrictions(doc: ConfigApplyPayload, outcomes: MutableMap<String, String>) {
+        doc.appRestrictions?.let { restrictions ->
+            runCatching { checkNotNull(appRestrictions).apply(restrictions) }
+                .onSuccess { outcomes.putAll(it) }
+                .onFailure {
+                    outcomes["appRestrictions"] = ConfigOutcome.failed(it.message ?: "app restrictions unavailable")
+                }
+        }
     }
 
     /** Applies desired app rules; an explicit empty section releases rules in the prior desired document. */

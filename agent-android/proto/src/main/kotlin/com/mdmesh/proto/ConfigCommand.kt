@@ -24,6 +24,8 @@ data class ConfigApplyPayload(
     val connectivity: ConfigConnectivity? = null,
     /** Null = server does not manage app permissions; empty = deliberately release all earlier overrides. */
     val appPermissions: List<ConfigAppPermissions>? = null,
+    /** Null leaves restrictions unchanged; an empty map releases earlier restrictions. */
+    val appRestrictions: Map<String, String>? = null,
 )
 
 @Serializable

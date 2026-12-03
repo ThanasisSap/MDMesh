@@ -158,7 +158,8 @@ class InstallManagerDownloadTest {
 
     /** Installs from an [https] (else HTTP) address redirecting to the other kind: its outcome, and was that asked? */
     private fun followRedirect(https: Boolean): Pair<InstallOutcome, Boolean> = runBlocking {
-        val cert = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
+        val cert = HeldCertificate.Builder().addSubjectAlternativeName("localhost")
+            .addSubjectAlternativeName("127.0.0.1").build()
         val tls = HandshakeCertificates.Builder().heldCertificate(cert).addTrustedCertificate(cert.certificate).build()
         MockWebServer().use { secure ->
             MockWebServer().use { plain ->

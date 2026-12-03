@@ -1050,6 +1050,7 @@ function Editor({
           <p>
             “Do not install” keeps an app listed without installing it. “Remove” takes the app out of this
             configuration; it is not uninstalled from devices yet.
+            “Block” suspends an installed app; “Hide” hides it. Both require a compatible Device Owner agent.
             {kioskOn ? ' “Show in kiosk” sets whether an installed app appears in the kiosk launcher.' : ''}
           </p>
         </details>

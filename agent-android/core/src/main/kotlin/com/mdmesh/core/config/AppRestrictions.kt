@@ -1,0 +1,124 @@
+package com.mdmesh.core.config
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.provider.Settings
+import android.provider.Telephony
+import android.telecom.TelecomManager
+import android.util.Log
+import android.view.accessibility.AccessibilityManager
+import android.accessibilityservice.AccessibilityServiceInfo
+import com.mdmesh.policy.wifi.DpmHandle
+import com.mdmesh.proto.ConfigOutcome
+
+/** Applies and journals only restrictions made by this agent, including interrupted writes. */
+class AppRestrictions(
+    private val context: Context,
+    private val handle: DpmHandle,
+    private val protectedPackage: ((String) -> Boolean)? = null,
+) {
+    private val prefs = context.getSharedPreferences("mdm_app_restrictions", Context.MODE_PRIVATE)
+
+    fun apply(desired: Map<String, String>): Map<String, String> {
+        val blocks = prefs.getStringSet("blocks", emptySet()).orEmpty().toSet()
+        val hides = prefs.getStringSet("hides", emptySet()).orEmpty().toSet()
+        // The earlier experimental journal did not record which restriction it owned. Never guess.
+        val legacy = prefs.getStringSet("packages", emptySet()).orEmpty().toSet()
+        val results = linkedMapOf<String, String>()
+        for (pkg in (blocks + hides + legacy + desired.keys).sorted()) {
+            val result = runCatching {
+                check(pkg !in legacy) { "legacy journal does not identify the restriction" }
+                val mode = desired[pkg]
+                if (mode != null && mode !in setOf("block", "hide")) ConfigOutcome.UNSUPPORTED
+                else reconcile(
+                    pkg, mode,
+                    prefs.getStringSet("blocks", emptySet()).orEmpty().toMutableSet(),
+                    prefs.getStringSet("hides", emptySet()).orEmpty().toMutableSet(),
+                )
+            }
+                .getOrElse {
+                    Log.w("AppRestrictions", "Failed to reconcile $pkg", it)
+                    ConfigOutcome.failed(it.message ?: it.javaClass.simpleName)
+                }
+            results["appRestrictions.$pkg"] = result
+        }
+        return results
+    }
+
+    private fun save(blocks: Set<String>, hides: Set<String>) {
+        check(prefs.edit().putStringSet("blocks", blocks.toSet()).putStringSet("hides", hides.toSet()).commit()) {
+            "Could not save app restriction journal"
+        }
+    }
+
+    private fun reconcile(pkg: String, mode: String?, blocks: MutableSet<String>, hides: MutableSet<String>): String {
+        val dpm = handle.dpm
+        val admin = handle.admin
+        check(dpm.isDeviceOwnerApp(context.packageName)) { "Device Owner required" }
+        val protected = mode != null && (protectedPackage?.invoke(pkg) ?: protected(pkg))
+        val wanted = if (protected) null else mode
+        if (pkg in hides && wanted != "hide") {
+            dpm.setApplicationHidden(admin, pkg, false)
+            check(!dpm.isApplicationHidden(admin, pkg)) { "could not unhide" }
+            hides.remove(pkg)
+            save(blocks, hides)
+        }
+        if (pkg in blocks && wanted != "block") {
+            check(dpm.setPackagesSuspended(admin, arrayOf(pkg), false).isEmpty()) { "could not unblock" }
+            check(!dpm.isPackageSuspended(admin, pkg)) { "unblock not applied" }
+            blocks.remove(pkg)
+            save(blocks, hides)
+        }
+        if (protected) return ConfigOutcome.failed("protected application; restriction released")
+        when (wanted) {
+            "block" -> {
+                if (pkg !in blocks) {
+                    check(!dpm.isPackageSuspended(admin, pkg)) { "already blocked outside MDMesh" }
+                    blocks.add(pkg)
+                    save(blocks, hides)
+                }
+                check(dpm.setPackagesSuspended(admin, arrayOf(pkg), true).isEmpty()) { "could not block" }
+                check(dpm.isPackageSuspended(admin, pkg)) { "block not applied" }
+            }
+            "hide" -> {
+                if (pkg !in hides) {
+                    check(!dpm.isApplicationHidden(admin, pkg)) { "already hidden outside MDMesh" }
+                    hides.add(pkg)
+                    save(blocks, hides)
+                }
+                dpm.setApplicationHidden(admin, pkg, true)
+                check(dpm.isApplicationHidden(admin, pkg)) { "hide not applied" }
+            }
+        }
+        return ConfigOutcome.APPLIED
+    }
+
+    private fun protected(pkg: String): Boolean {
+        val pm = context.packageManager
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val launchers = pm.queryIntentActivities(home, 0).mapNotNull { it.activityInfo?.packageName }
+        val ime = Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+            ?.substringBefore('/')
+        val dialer = context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
+        val sms = Telephony.Sms.getDefaultSmsPackage(context)
+        val settings = pm.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName
+        val accessibility = context.getSystemService(AccessibilityManager::class.java)
+            ?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .orEmpty().mapNotNull { it.resolveInfo?.serviceInfo?.packageName }
+        val persistent = runCatching { pm.getApplicationInfo(pkg, 0).flags and ApplicationInfo.FLAG_PERSISTENT != 0 }
+            .getOrDefault(false)
+        val admins = handle.dpm.activeAdmins.orEmpty().map { it.packageName }
+        return pkg == context.packageName || pkg in launchers || pkg == ime || pkg == dialer || pkg == sms ||
+            pkg == settings || pkg in accessibility || persistent || pkg in admins || pkg in SYSTEM_PACKAGES
+    }
+
+    companion object {
+        private val SYSTEM_PACKAGES = setOf(
+            "android", "com.android.systemui", "com.android.settings", "com.android.phone",
+            "com.android.providers.settings", "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller", "com.android.packageinstaller",
+            "com.google.android.gms", "com.android.networkstack", "com.google.android.networkstack",
+        )
+    }
+}

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.mdmesh.core.telemetry.EventLog
 import com.mdmesh.proto.EventType
+import com.mdmesh.core.sync.ConfigReapplyWorker
 
 /** Records app install/uninstall events into the telemetry [EventLog]. */
 class PackageEventReceiver : BroadcastReceiver() {
@@ -13,8 +14,10 @@ class PackageEventReceiver : BroadcastReceiver() {
         // ACTION_PACKAGE_ADDED fires on update too; EXTRA_REPLACING distinguishes a fresh install.
         val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
         when (intent.action) {
-            Intent.ACTION_PACKAGE_ADDED ->
+            Intent.ACTION_PACKAGE_ADDED -> {
                 if (!replacing) runCatching { EventLog(context).record(EventType.APP_INSTALLED, pkg) }
+                runCatching { ConfigReapplyWorker.scheduleNow(context) }
+            }
             Intent.ACTION_PACKAGE_REMOVED ->
                 if (!replacing) runCatching { EventLog(context).record(EventType.APP_UNINSTALLED, pkg) }
         }

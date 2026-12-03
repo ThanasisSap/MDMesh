@@ -9,6 +9,11 @@ Unreleased.
 
 ## Unreleased
 
+Under the hood
+- Add a separate DigiParts test build override for the server and console, with its own enrollment APK URL.
+- Configurations can block or hide assigned apps on compatible Device Owner agents; removing the policy releases it.
+- The agent tracks blocked and hidden packages separately, and releases its restrictions if an app becomes protected.
+
 ## v0.6.2 — 2026-12-01
 
 Upgrading

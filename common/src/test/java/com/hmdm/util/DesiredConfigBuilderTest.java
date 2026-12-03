@@ -27,6 +27,20 @@ import static org.junit.Assert.*;
 
 public class DesiredConfigBuilderTest {
 
+    @Test
+    public void packageRestrictionsContainOnlyBlockAndHide() {
+        DesiredConfig doc = build(policiesConfig(), Arrays.asList(
+                app(1, 101, "com.example.installed", 1),
+                app(2, 102, "com.example.skipped", 0),
+                app(3, 103, "com.example.removed", 2),
+                app(4, 104, "com.google.android.youtube", 3),
+                app(5, 105, "com.example.hidden", 4)));
+        assertEquals(2, doc.getAppRestrictions().size());
+        assertEquals("block", doc.getAppRestrictions().get("com.google.android.youtube"));
+        assertEquals("hide", doc.getAppRestrictions().get("com.example.hidden"));
+        assertNull(build(policiesConfig(), Collections.emptyList()).getAppRestrictions());
+    }
+
     /** Application ids and version ids are deliberately distinct: mainAppId is an applicationVersions.id. */
     private static Application app(int id, int versionId, String pkg, int action) {
         Application a = new Application(); a.setId(id); a.setUsedVersionId(versionId); a.setPkg(pkg); a.setAction(action); a.setShowIcon(true); return a;

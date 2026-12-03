@@ -23,13 +23,13 @@ import {
 /** Lists this long or shorter show no search, filter or sort, and keep their stored order. */
 export const APP_CONTROLS_THRESHOLD = 8;
 
-type StateFilter = 'all' | 'install' | 'skip' | 'remove';
+type StateFilter = 'all' | 'install' | 'skip' | 'remove' | 'block' | 'hide';
 type SortKey = 'name' | 'pkg' | 'state';
 
-/** The `action` values (On devices): 1 Install, 0 Do not install, 2 Remove. */
-const ACTION: Record<Exclude<StateFilter, 'all'>, number> = { install: 1, skip: 0, remove: 2 };
-/** Sort by state in the filter's order: Install, Do not install, Remove, then anything else. */
-const STATE_RANK: Record<number, number> = { 1: 0, 0: 1, 2: 2 };
+/** The `action` values (On devices): 1 Install, 0 Do not install, 2 Remove, 3 Block, 4 Hide. */
+const ACTION: Record<Exclude<StateFilter, 'all'>, number> = { install: 1, skip: 0, remove: 2, block: 3, hide: 4 };
+/** Sort by state in the filter's order. */
+const STATE_RANK: Record<number, number> = { 1: 0, 0: 1, 2: 2, 3: 3, 4: 4 };
 
 const SORT_LABEL: Record<SortKey, string> = { name: 'Name', pkg: 'Package', state: 'On devices' };
 
@@ -114,7 +114,7 @@ export function AssignedApps({
   );
   if (controls) {
     const byName = (x: ConfigApp, y: ConfigApp) => collator.compare(nameOf(x), nameOf(y));
-    const rank = (a: ConfigApp) => STATE_RANK[stateOf(a)] ?? 3;
+    const rank = (a: ConfigApp) => STATE_RANK[stateOf(a)] ?? 5;
     rows.sort(
       sort === 'pkg'
         ? // An app without a package goes last.
@@ -177,6 +177,8 @@ export function AssignedApps({
               { value: 'install', label: 'Install', count: count('install') },
               { value: 'skip', label: 'Do not install', count: count('skip') },
               { value: 'remove', label: 'Remove', count: count('remove') },
+              { value: 'block', label: 'Block', count: count('block') },
+              { value: 'hide', label: 'Hide', count: count('hide') },
             ]}
           />
           <LabelledSelect label="Sort" value={sort} onChange={(e) => view(setSort, sort)(e.target.value as SortKey)}>
@@ -259,6 +261,8 @@ function ActionCell({ app: a, readOnly, onAction }: { app: ConfigApp } & EditPro
       <option value={1}>Install</option>
       <option value={2}>Remove</option>
       <option value={0}>Do not install</option>
+      <option value={3}>Block</option>
+      <option value={4}>Hide</option>
     </Select>
   );
 }
@@ -268,7 +272,7 @@ function KioskCell({ app: a, readOnly, onKioskVisibility }: { app: ConfigApp } &
   const name = nameOf(a);
   const action = actionOf(a);
   const shown = a.showIcon !== false;
-  const kioskText = action !== 1 ? (action === 2 ? 'Removed' : 'Not installed') : shown ? 'Shown' : 'Hidden';
+  const kioskText = action !== 1 ? ({ 2: 'Removed', 3: 'Blocked', 4: 'Hidden' }[action] ?? 'Not installed') : shown ? 'Shown' : 'Hidden';
   return (
     <Checkbox
       className={`v2-cfged-app__kiosk is-${action !== 1 ? 'off' : shown ? 'on' : 'hidden'}`}

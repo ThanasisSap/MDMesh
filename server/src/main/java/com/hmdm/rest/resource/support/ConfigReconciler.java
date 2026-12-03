@@ -80,7 +80,12 @@ public class ConfigReconciler {
         // devices as a new revision instead of a URL the agent refuses.
         if (backgroundImageUrls != null) cfg.setBackgroundImageUrl(backgroundImageUrls.current(cfg));
         List<Application> apps = unsecureDAO.getPlainConfigurationAppsOptimized(cfg.getId());
-        return DesiredConfigBuilder.build(cfg, apps, extensionPoints.contributors(cfg.getCustomerId()));
+        DesiredConfig doc = DesiredConfigBuilder.build(cfg, apps, extensionPoints.contributors(cfg.getCustomerId()));
+        if (doc.getAppRestrictions() == null) {
+            doc.setAppRestrictions(java.util.Collections.emptyMap());
+            doc.setRevision(DesiredConfigBuilder.revision(doc));
+        }
+        return doc;
     }
 
     /**
@@ -92,6 +97,10 @@ public class ConfigReconciler {
         DesiredConfig doc = currentDocument(device);
         if (doc != null && doc.getAppPermissions() != null && !managesAppPermissions(deviceTokens)) {
             doc.setAppPermissions(null);
+            doc.setRevision(DesiredConfigBuilder.revision(doc));
+        }
+        if (doc != null && !AgentCapabilityTokens.isAllowed(DesiredConfigBuilder.APP_RESTRICTIONS_CAPABILITY, deviceTokens)) {
+            doc.setAppRestrictions(null);
             doc.setRevision(DesiredConfigBuilder.revision(doc));
         }
         return doc;
@@ -112,12 +121,18 @@ public class ConfigReconciler {
     public static String statusRevision(DesiredConfig doc, Set<String> deviceTokens) {
         if (doc == null) return null;
         List<DesiredAppPermissions> rules = doc.getAppPermissions();
-        if (rules == null || !rules.isEmpty() || managesAppPermissions(deviceTokens)) return doc.getRevision();
-        doc.setAppPermissions(null);
+        java.util.Map<String, String> restrictions = doc.getAppRestrictions();
+        boolean omitPermissions = rules != null && rules.isEmpty() && !managesAppPermissions(deviceTokens);
+        boolean omitRestrictions = restrictions != null && restrictions.isEmpty()
+                && !AgentCapabilityTokens.isAllowed(DesiredConfigBuilder.APP_RESTRICTIONS_CAPABILITY, deviceTokens);
+        if (!omitPermissions && !omitRestrictions) return doc.getRevision();
+        if (omitPermissions) doc.setAppPermissions(null);
+        if (omitRestrictions) doc.setAppRestrictions(null);
         try {
             return DesiredConfigBuilder.revision(doc);
         } finally {
             doc.setAppPermissions(rules);
+            doc.setAppRestrictions(restrictions);
         }
     }
 

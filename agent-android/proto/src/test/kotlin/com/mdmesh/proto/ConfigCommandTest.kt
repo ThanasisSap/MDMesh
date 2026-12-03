@@ -71,6 +71,18 @@ class ConfigCommandTest {
                 """{"revision":"r","appPermissions":[]}""",
             ).appPermissions,
         )
-        assertEquals("1.12", ProtocolJson.PROTOCOL_VERSION)
+        assertEquals("1.13", ProtocolJson.PROTOCOL_VERSION)
+    }
+
+    @Test
+    fun `app restrictions distinguish omission from release`() {
+        val omitted = ProtocolJson.json.decodeFromString(ConfigApplyPayload.serializer(), """{"revision":"r"}""")
+        assertNull(omitted.appRestrictions)
+        assertEquals(emptyMap<String, String>(), ProtocolJson.json.decodeFromString(
+            ConfigApplyPayload.serializer(), """{"revision":"r","appRestrictions":{}}""",
+        ).appRestrictions)
+        val json = """{"revision":"r","appRestrictions":{"com.google.android.youtube":"block"}}"""
+        val managed = ProtocolJson.json.decodeFromString(ConfigApplyPayload.serializer(), json)
+        assertEquals("block", managed.appRestrictions?.get("com.google.android.youtube"))
     }
 }

@@ -37,4 +37,6 @@ public class DesiredConfig {
     private DesiredConnectivity connectivity;
     /** Null for a legacy configuration row; empty means release all managed app permission overrides. */
     private List<DesiredAppPermissions> appPermissions;
+    /** Package restrictions; null means unsupported, empty releases previous restrictions. */
+    private Map<String, String> appRestrictions;
 }

@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.mdmesh.agent.R
+import com.mdmesh.agent.dnd.DndDiagnostic
 import com.mdmesh.core.action.NotificationPermissionAccess
 import com.mdmesh.core.install.InstallManager
 import com.mdmesh.core.power.PowerModeStore
@@ -50,6 +51,8 @@ import javax.inject.Inject
  */
 @AndroidEntryPoint
 class CheckInService : LifecycleService() {
+
+    private var dndDiagnostic: DndDiagnostic? = null
 
     @Inject lateinit var coordinator: CheckInCoordinator
     @Inject lateinit var transport: TransportManager
@@ -90,6 +93,7 @@ class CheckInService : LifecycleService() {
     @Suppress("DEPRECATION")
     override fun onCreate() {
         super.onCreate()
+        if (DndDiagnostic.enabled) dndDiagnostic = DndDiagnostic(this).also { it.start() }
         // First, as the receivers below use it. For the service's lifetime, a check-in that saves new credentials (the
         // one that enrolls a device a start found unenrolled, or one that recovers the secret the server holds) moves
         // the wake socket onto them at once.
@@ -202,6 +206,7 @@ class CheckInService : LifecycleService() {
     }
 
     override fun onDestroy() {
+        dndDiagnostic?.stop()
         runCatching { unregisterReceiver(powerReceiver) }
         runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
         transport.stop()

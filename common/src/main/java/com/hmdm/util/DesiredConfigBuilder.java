@@ -44,6 +44,7 @@ public final class DesiredConfigBuilder {
     public static final String CAPABILITY = "device.configApply";
     /** Agent support token for the optional per-app runtime permission document section. */
     public static final String APP_PERMISSIONS_CAPABILITY = "app.runtimePermissions";
+    public static final String APP_RESTRICTIONS_CAPABILITY = "app.packageRestrictions";
     public static final String POLICY_PREFIX = "policies.";
     public static final String KEY_KIOSK = "kiosk";
     public static final String KEY_LOCATION = "location";
@@ -51,6 +52,8 @@ public final class DesiredConfigBuilder {
     public static final String CONNECTIVITY_ALWAYS_ON = "alwaysOn";
     /** {@code configurationApplications.action} meaning "install this app". */
     public static final int ACTION_INSTALL = 1;
+    public static final int ACTION_BLOCK = 3;
+    public static final int ACTION_HIDE = 4;
 
     /** A server plugin's policy keys: {@code x.<pluginId>.<key>} ({@link DesiredConfigContributor}). */
     public static final String CONTRIBUTED_PREFIX = "x.";
@@ -83,6 +86,14 @@ public final class DesiredConfigBuilder {
             d.setConnectivity(c);
         }
         d.setAppPermissions(appPermissions(cfg, appList));
+        Map<String, String> restrictions = new TreeMap<String, String>();
+        for (Application app : appList) {
+            if (app == null || app.getPkg() == null || app.getPkg().trim().isEmpty()) continue;
+            if (app.getAction() == ACTION_BLOCK || app.getAction() == ACTION_HIDE) {
+                restrictions.put(app.getPkg().trim(), app.getAction() == ACTION_BLOCK ? "block" : "hide");
+            }
+        }
+        if (!restrictions.isEmpty()) d.setAppRestrictions(restrictions);
         // Last, once core's sections are built from cfg, so a contributor can't change them.
         contribute(policies, cfg, Collections.unmodifiableList(appList), contributors);
         d.setRevision(revision(d));

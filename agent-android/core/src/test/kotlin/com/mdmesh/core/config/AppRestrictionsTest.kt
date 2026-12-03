@@ -1,0 +1,137 @@
+package com.mdmesh.core.config
+
+import android.app.Application
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import androidx.test.core.app.ApplicationProvider
+import com.mdmesh.policy.wifi.DpmHandle
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class AppRestrictionsTest {
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val dpm = context.getSystemService(DevicePolicyManager::class.java)
+    private val admin = ComponentName(context, "AdminReceiver")
+    private val restrictions = AppRestrictions(context, DpmHandle(dpm, admin))
+
+    @Before fun setup() {
+        context.getSharedPreferences("mdm_app_restrictions", 0).edit().clear().commit()
+        shadowOf(dpm).setDeviceOwner(admin)
+    }
+
+    @Test fun `agent and system UI cannot be restricted`() {
+        val result = restrictions.apply(mapOf(context.packageName to "hide", "com.android.systemui" to "block"))
+        assertTrue(result.getValue("appRestrictions.${context.packageName}").startsWith("failed"))
+        assertTrue(result.getValue("appRestrictions.com.android.systemui").startsWith("failed"))
+        val journal = context.getSharedPreferences("mdm_app_restrictions", 0)
+        assertTrue(journal.getStringSet("packages", emptySet())!!.isEmpty())
+    }
+
+    @Test fun `hide is reported and released after recreating controller`() {
+        val pkg = "com.google.android.youtube"
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = pkg
+            applicationInfo = ApplicationInfo().apply { packageName = pkg }
+        })
+        val first = restrictions.apply(mapOf(pkg to "hide"))
+        assertEquals("applied", first["appRestrictions.$pkg"])
+        val restored = AppRestrictions(context, DpmHandle(dpm, admin))
+        assertEquals("applied", restored.apply(emptyMap())["appRestrictions.$pkg"])
+    }
+
+    @Test fun `block can be changed to hide and then released`() {
+        val pkg = "com.google.android.youtube"
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = pkg
+            applicationInfo = ApplicationInfo().apply { packageName = pkg }
+        })
+        assertEquals("applied", restrictions.apply(mapOf(pkg to "block"))["appRestrictions.$pkg"])
+        assertEquals("applied", restrictions.apply(mapOf(pkg to "hide"))["appRestrictions.$pkg"])
+        assertEquals("applied", restrictions.apply(mapOf(pkg to "block"))["appRestrictions.$pkg"])
+        assertEquals("applied", restrictions.apply(emptyMap())["appRestrictions.$pkg"])
+    }
+
+    @Test fun `a newly protected package is released and reported`() {
+        val pkg = "com.google.android.youtube"
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = pkg
+            applicationInfo = ApplicationInfo().apply { packageName = pkg }
+        })
+        var protected = false
+        val control = AppRestrictions(context, DpmHandle(dpm, admin)) { protected }
+        assertEquals("applied", control.apply(mapOf(pkg to "block"))["appRestrictions.$pkg"])
+        protected = true
+        assertTrue(control.apply(mapOf(pkg to "block")).getValue("appRestrictions.$pkg").startsWith("failed"))
+        assertFalse(dpm.isPackageSuspended(admin, pkg))
+        val journal = context.getSharedPreferences("mdm_app_restrictions", 0)
+        assertFalse(journal.getStringSet("blocks", emptySet())!!.contains(pkg))
+    }
+
+    @Test fun `an externally hidden package is not released by a block policy`() {
+        val pkg = "com.google.android.youtube"
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = pkg
+            applicationInfo = ApplicationInfo().apply { packageName = pkg }
+        })
+        dpm.setApplicationHidden(admin, pkg, true)
+        restrictions.apply(mapOf(pkg to "block"))
+        restrictions.apply(emptyMap())
+        assertTrue(dpm.isApplicationHidden(admin, pkg))
+    }
+
+    @Test fun `ambiguous legacy journal is retained without guessing`() {
+        val pkg = "com.google.android.youtube"
+        val prefs = context.getSharedPreferences("mdm_app_restrictions", 0)
+        prefs.edit().putStringSet("packages", setOf(pkg)).commit()
+        assertTrue(restrictions.apply(emptyMap()).getValue("appRestrictions.$pkg").startsWith("failed"))
+        assertTrue(prefs.getStringSet("packages", emptySet())!!.contains(pkg))
+    }
+
+    @Test fun `failed release retains journal across controller recreation`() {
+        val pkg = "com.example.missing"
+        val prefs = context.getSharedPreferences("mdm_app_restrictions", 0)
+        prefs.edit().putStringSet("blocks", setOf(pkg)).commit()
+        val result = restrictions.apply(emptyMap())
+        assertTrue(result.getValue("appRestrictions.$pkg").startsWith("failed"))
+        assertTrue(prefs.getStringSet("blocks", emptySet())!!.contains(pkg))
+        val restored = AppRestrictions(context, DpmHandle(dpm, admin))
+        assertTrue(restored.apply(emptyMap()).getValue("appRestrictions.$pkg").startsWith("failed"))
+        assertTrue(prefs.getStringSet("blocks", emptySet())!!.contains(pkg))
+    }
+
+    @Test fun `protected package release failure is reported and retained`() {
+        val pkg = "com.example.missing"
+        val prefs = context.getSharedPreferences("mdm_app_restrictions", 0)
+        prefs.edit().putStringSet("blocks", setOf(pkg)).commit()
+        val control = AppRestrictions(context, DpmHandle(dpm, admin)) { true }
+        val result = control.apply(mapOf(pkg to "block"))
+        assertTrue(result.getValue("appRestrictions.$pkg").startsWith("failed"))
+        assertTrue(prefs.getStringSet("blocks", emptySet())!!.contains(pkg))
+    }
+
+    @Test fun `interrupted application is retried from its journal`() {
+        val pkg = "com.google.android.youtube"
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = pkg
+            applicationInfo = ApplicationInfo().apply { packageName = pkg }
+        })
+        val prefs = context.getSharedPreferences("mdm_app_restrictions", 0)
+        prefs.edit().putStringSet("blocks", setOf(pkg)).commit()
+        val restored = AppRestrictions(context, DpmHandle(dpm, admin))
+        assertEquals("applied", restored.apply(mapOf(pkg to "block"))["appRestrictions.$pkg"])
+        assertTrue(dpm.isPackageSuspended(admin, pkg))
+        assertEquals("applied", restored.apply(emptyMap())["appRestrictions.$pkg"])
+        assertFalse(dpm.isPackageSuspended(admin, pkg))
+    }
+}
