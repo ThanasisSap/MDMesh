@@ -9,6 +9,35 @@ Unreleased.
 
 ## Unreleased
 
+Upgrading
+- Docker installs: PostgreSQL 18 replaces PostgreSQL 14, which is end of life. New installs start on 18. An existing
+  install keeps running on 14 until you move its database once with `scripts/pg-upgrade-18.sh` (a few minutes
+  offline; the 14 volume is kept for going back). It needs about 2.5 times the 14 volume's size free on Docker's disk,
+  and checks that before it changes anything. A quick start downloads the script with a
+  block (it needs minisign) that runs it only when it matches the signed release manifest. From source,
+  `./setup.sh --update` stops until you have ([UPGRADING.md](docs/UPGRADING.md#postgresql-18)).
+
+New
+- A device's command history says who sent each command: a person, Support, or the server on its own. Users with the
+  settings permission see the login, and the account it was sent as. Commands from before 0.7.0 say *sender not
+  recorded*. Enrollment codes record who made them too. Factory resets from the legacy launcher stay in the audit log
+  only.
+
+Fixes
+- Console: on a device's page, **Lock** and the actions menu move under **Sync now** when longer labels don't fit on
+  one row (a translation, or the browser's translate), and a label wider than the card wraps inside its button,
+  instead of running out of the card.
+- Console on phones: a tab row or a choice that scrolls sideways scrolls its selected tab or option into view, clear
+  of the edge fades, when the page opens and when the window is resized, so a device page opened on its Location tab
+  shows that tab instead of hiding it past the edge.
+- Console: in the Devices table, long status words, reasons, device names and configuration names wrap inside their
+  columns instead of widening the table, so the row actions stay in view; a status reason sits beside or under its
+  status and is shown in full, on cards too.
+
+Under the hood
+- CI: the end-to-end tests fail when a password, enrollment code, device secret, QR key or sign-in token they
+  used shows up in the server's or the database's logs.
+
 ## v0.6.2 — 2026-12-01
 
 Upgrading
