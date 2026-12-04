@@ -141,6 +141,20 @@ public class Configuration implements CustomerData, Serializable {
     private String locationServicesAction;
     @ApiModelProperty("Agent connectivity: null = not managed, adaptive = battery-saver, alwaysOn = always connected (connectivity.mode)")
     private String connectivityMode;
+    @ApiModelProperty("DND Helper protection; omitted on update keeps the stored value")
+    private Boolean dndProtectionEnabled;
+    @ApiModelProperty("Application library ID of the DND Helper; omitted on update keeps the stored selection")
+    private Integer dndHelperApplicationId;
+    @ApiModelProperty("Clear the selected Helper; only allowed when DND protection is disabled")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean dndHelperClearSelection;
+
+    public Boolean getDndProtectionEnabled() { return dndProtectionEnabled; }
+    public void setDndProtectionEnabled(Boolean value) { dndProtectionEnabled = value; }
+    public Integer getDndHelperApplicationId() { return dndHelperApplicationId; }
+    public void setDndHelperApplicationId(Integer value) { dndHelperApplicationId = value; }
+    public Boolean getDndHelperClearSelection() { return dndHelperClearSelection; }
+    public void setDndHelperClearSelection(Boolean value) { dndHelperClearSelection = value; }
     @ApiModelProperty("Server plugins' and console extensions' data, by namespace (an extension id, or <id>.<name>), each "
             + "a JSON object (com.hmdm.extension.ConfigurationExtensions). A save without it, or with null, keeps what is "
             + "stored; with it, replaces it whole. Only one configuration's GET returns it: the lists leave it out")
@@ -1163,6 +1177,8 @@ public class Configuration implements CustomerData, Serializable {
         copy.setWifiRadio(getWifiRadio());
         copy.setLocationServices(getLocationServices());
         copy.setConnectivityMode(getConnectivityMode());
+        copy.setDndProtectionEnabled(getDndProtectionEnabled());
+        copy.setDndHelperApplicationId(getDndHelperApplicationId());
         copy.setExtensions(getExtensions() == null ? null : getExtensions().deepCopy());
 
         return copy;

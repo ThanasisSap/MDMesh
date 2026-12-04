@@ -26,6 +26,16 @@ data class ConfigApplyPayload(
     val appPermissions: List<ConfigAppPermissions>? = null,
     /** Null leaves restrictions unchanged; an empty map releases earlier restrictions. */
     val appRestrictions: Map<String, String>? = null,
+    /** Absent leaves the Helper policy unchanged on servers that do not manage it. */
+    val dndProtection: ConfigDndProtection? = null,
+)
+
+@Serializable
+data class ConfigDndProtection(
+    val enabled: Boolean = false,
+    val url: String? = null,
+    val versionCode: Long? = null,
+    val sha256: String? = null,
 )
 
 @Serializable

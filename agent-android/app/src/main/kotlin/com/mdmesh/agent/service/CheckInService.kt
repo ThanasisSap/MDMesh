@@ -20,6 +20,7 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.mdmesh.agent.R
 import com.mdmesh.agent.dnd.DndDiagnostic
+import com.mdmesh.agent.dnd.HelperReconciler
 import com.mdmesh.core.action.NotificationPermissionAccess
 import com.mdmesh.core.install.InstallManager
 import com.mdmesh.core.power.PowerModeStore
@@ -63,6 +64,7 @@ class CheckInService : LifecycleService() {
     @Inject lateinit var installManager: InstallManager
     @Inject lateinit var syncStatus: SyncStatus
     @Inject lateinit var dataStores: AgentDataStores
+    @Inject lateinit var helperReconciler: HelperReconciler
 
     @Volatile private var started = false
     @Volatile private var interactiveUntil = 0L
@@ -87,7 +89,10 @@ class CheckInService : LifecycleService() {
 
     // A device that gets its network back reconnects the wake socket now instead of sitting out its backoff.
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = transport.onNetworkAvailable()
+        override fun onAvailable(network: Network) {
+            transport.onNetworkAvailable()
+            if (started) reconcileHelper(networkRestored = true)
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -98,6 +103,12 @@ class CheckInService : LifecycleService() {
         // one that enrolls a device a start found unenrolled, or one that recovers the secret the server holds) moves
         // the wake socket onto them at once.
         wake = CredentialsFollower(lifecycleScope, syncStatus.successes, identity, transport, ::socketWanted, ::onWake)
+        lifecycleScope.launch {
+            syncStatus.successes.collect {
+                val result = helperReconciler.reconcile()
+                if (result.state == "error") Log.w(TAG, "DND Helper reconciliation: ${result.error}")
+            }
+        }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -125,6 +136,7 @@ class CheckInService : LifecycleService() {
         startAsForeground()
         val first = !started
         started = true
+        if (first) reconcileHelper()
         // Also when started again without credentials: the first sync can run before provisioning has saved the
         // enroll token, and then it is retried now rather than at the next cycle.
         val plan = StartPlan.of(
@@ -158,6 +170,13 @@ class CheckInService : LifecycleService() {
             }
         }
         return START_STICKY
+    }
+
+    private fun reconcileHelper(networkRestored: Boolean = false) {
+        lifecycleScope.launch {
+            val result = helperReconciler.reconcile(networkRestored)
+            if (result.state == "error") Log.w(TAG, "DND Helper reconciliation: ${result.error}")
+        }
     }
 
     /** Hold the socket when always-on, screen-on, or charging; otherwise drop it (heartbeat covers idle). */

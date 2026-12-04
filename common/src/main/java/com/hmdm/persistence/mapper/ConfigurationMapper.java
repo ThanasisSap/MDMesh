@@ -147,6 +147,8 @@ public interface ConfigurationMapper {
             "locationServices=#{locationServices}, " +
             "kioskLockVolume=#{kioskLockVolume}, " +
             "connectivityMode=#{connectivityMode}, " +
+            "dndProtectionEnabled=COALESCE(#{dndProtectionEnabled}, dndProtectionEnabled), " +
+            "dndHelperApplicationId=CASE WHEN COALESCE(#{dndHelperClearSelection}, FALSE) THEN NULL ELSE COALESCE(#{dndHelperApplicationId}, dndHelperApplicationId) END, " +
             "backgroundImageFileId=#{backgroundImageFileId}, " +
             "backgroundImageSha256=#{backgroundImageSha256}, " +
             "backgroundImageFit=#{backgroundImageFit}, " +

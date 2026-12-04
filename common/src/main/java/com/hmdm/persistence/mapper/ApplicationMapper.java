@@ -44,7 +44,7 @@ public interface ApplicationMapper {
                     "applicationVersions.version, applicationVersions.versionCode, applicationVersions.url, applicationVersions.parts, applicationVersions.requestedPermissions," +
                     "applicationVersions.split, applicationVersions.urlArmeabi, applicationVersions.urlArm64," +
                     "applications.latestVersion AS usedVersionId, " +
-                    "(usageData.usageCount > 0) AS deletionProhibited, " +
+                    "(usageData.usageCount > 0 OR EXISTS (SELECT 1 FROM configurations dc WHERE dc.dndHelperApplicationId = applications.id)) AS deletionProhibited, " +
                     "(COALESCE(applicationVersions.apkHash, '') <> '') AS hasApkHash " +
             "FROM applications " +
             "INNER JOIN customers ON customers.id = applications.customerId " +
@@ -325,9 +325,8 @@ public interface ApplicationMapper {
     @Update("UPDATE configurations SET contentAppId=#{newId} WHERE contentAppId=#{id}")
     void changeConfigurationsContentApplication(@Param("id") Integer id, @Param("newId") Integer newId);
 
-    @Select("SELECT COUNT(*) > 0 " +
-            "FROM configurationApplications " +
-            "WHERE configurationApplications.applicationId=#{id}")
+    @Select("SELECT EXISTS (SELECT 1 FROM configurationApplications WHERE applicationId=#{id}) " +
+            "OR EXISTS (SELECT 1 FROM configurations WHERE dndHelperApplicationId=#{id})")
     boolean isApplicationUsedInConfigurations(@Param("id") Integer applicationId);
 
     @Select(SELECT_VERSION_BASE +

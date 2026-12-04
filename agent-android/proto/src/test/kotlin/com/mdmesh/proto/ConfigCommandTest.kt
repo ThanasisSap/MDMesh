@@ -8,6 +8,17 @@ import org.junit.Test
 
 class ConfigCommandTest {
     @Test
+    fun `DND policy distinguishes omission from disabled`() {
+        val absent = ProtocolJson.json.decodeFromString(ConfigApplyPayload.serializer(), """{"revision":"r"}""")
+        assertNull(absent.dndProtection)
+        val disabled = ProtocolJson.json.decodeFromString(ConfigApplyPayload.serializer(),
+            """{"revision":"r","dndProtection":{"enabled":false}}""")
+        assertEquals(false, disabled.dndProtection?.enabled)
+        val enabled = ProtocolJson.json.decodeFromString(ConfigApplyPayload.serializer(),
+            """{"revision":"r","dndProtection":{"enabled":true,"url":"https://example.test/a.apk","versionCode":3,"sha256":"abc"}}""")
+        assertEquals(3L, enabled.dndProtection?.versionCode)
+    }
+    @Test
     fun `decodes a full document and tolerates unknown keys`() {
         val json = """{"revision":"r1","configurationId":12,"policies":{"wifi":true,"screenshots":false},
             "kiosk":{"mode":"single","pinPackage":"com.acme.pos","allowedPackages":["com.acme.pos"],"future":1},

@@ -3,6 +3,7 @@ package com.mdmesh.agent.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.mdmesh.agent.admin.HelperProtection
 import com.mdmesh.core.telemetry.EventLog
 import com.mdmesh.proto.EventType
 import com.mdmesh.core.sync.ConfigReapplyWorker
@@ -16,6 +17,7 @@ class PackageEventReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_PACKAGE_ADDED -> {
                 if (!replacing) runCatching { EventLog(context).record(EventType.APP_INSTALLED, pkg) }
+                if (pkg == HelperProtection.PACKAGE) runCatching { HelperProtection.restore(context) }
                 runCatching { ConfigReapplyWorker.scheduleNow(context) }
             }
             Intent.ACTION_PACKAGE_REMOVED ->

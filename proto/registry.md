@@ -53,6 +53,7 @@ with a protocol bump, a capability token and a per-section outcome, in the relea
 | `fdroidCatalog` | can pull from an F-Droid repo | Planned: not advertised yet. |
 | `runtimePermissions` | per-app runtime permission grant, denial, and release | 1.7. Device Owner and API 23+. The optional `config.apply.appPermissions` section is sent only to agents advertising `app.runtimePermissions`; omission is legacy/no management and an empty array releases MDMesh overrides. |
 | `packageRestrictions` | per-app block and hide | Device Owner; `config.apply.appRestrictions` is sent only when advertised. An empty object releases previous restrictions. |
+| `dndProtection` | DND Helper protection | Device Owner; the server sends `config.apply.dndProtection` only when this key is advertised. The agent must advertise this capability before the server can deliver the section. |
 
 ### remoteControl
 Advertised as an object (`tier`, `screenCapture`, `inputInjection`, `transport`). See README. The agent

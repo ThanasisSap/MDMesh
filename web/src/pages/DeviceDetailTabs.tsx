@@ -65,7 +65,7 @@ import {
    Telemetry: every key the agent reports, grouped and formatted; unknown keys listed raw so nothing is lost.
    =============================================================================================================== */
 
-type Section = 'hardware' | 'dynamic' | 'security' | 'identity' | 'top';
+type Section = 'hardware' | 'dynamic' | 'security' | 'identity' | 'dndHelper' | 'top';
 type Snap = Record<Section, Record<string, unknown>>;
 
 interface RowSpec {
@@ -210,6 +210,18 @@ const GROUPS: Array<{ title: string; rows: RowSpec[] }> = [
     ],
   },
   {
+    title: 'DND Helper',
+    rows: [
+      { label: 'Status', keys: [['dndHelper', 'state']], render: (s) => str(s.dndHelper.state) },
+      { label: 'Version', keys: [['dndHelper', 'version']], render: (s) => str(s.dndHelper.version) },
+      { label: 'Version code', keys: [['dndHelper', 'versionCode']], render: (s) => str(s.dndHelper.versionCode) },
+      { label: 'Notification Policy Access', keys: [['dndHelper', 'policyAccess']], render: (s) => yesNo(s.dndHelper.policyAccess, 'Granted', 'Required') },
+      { label: 'Service running', keys: [['dndHelper', 'serviceRunning']], render: (s) => yesNo(s.dndHelper.serviceRunning) },
+      { label: 'Enabled', keys: [['dndHelper', 'enabled']], render: (s) => yesNo(s.dndHelper.enabled) },
+      { label: 'Error', keys: [['dndHelper', 'error']], render: (s) => str(s.dndHelper.error) },
+    ],
+  },
+  {
     title: 'Identity',
     rows: [
       { label: 'Serial', keys: [['identity', 'serial']], render: (s) => str(s.identity.serial), mono: true },
@@ -236,6 +248,7 @@ function telemetryGroups(t: TelemetrySnapshot): Array<{ title: string; items: Ke
     dynamic: teleObj(top.dynamic),
     security: teleObj(top.security),
     identity: teleObj(top.identity),
+    dndHelper: teleObj(top.dndHelper),
     top,
   };
   const used = new Set<string>();
@@ -253,13 +266,13 @@ function telemetryGroups(t: TelemetrySnapshot): Array<{ title: string; items: Ke
   }
   // Anything else the agent sent (older or newer agents): listed raw, like the classic dump.
   const other: KeyValueItem[] = [];
-  for (const sec of ['hardware', 'dynamic', 'security', 'identity'] as const) {
+  for (const sec of ['hardware', 'dynamic', 'security', 'identity', 'dndHelper'] as const) {
     for (const [k, v] of Object.entries(s[sec])) {
       if (!used.has(`${sec}.${k}`)) other.push({ key: `${sec}.${k}`, label: k, value: raw(v), mono: true });
     }
   }
   for (const [k, v] of Object.entries(top)) {
-    if (['hardware', 'dynamic', 'security', 'identity'].includes(k) || used.has(`top.${k}`)) continue;
+    if (['hardware', 'dynamic', 'security', 'identity', 'dndHelper'].includes(k) || used.has(`top.${k}`)) continue;
     other.push({ key: `top.${k}`, label: k, value: raw(v), mono: true });
   }
   if (other.length) out.push({ title: 'Other', items: other });

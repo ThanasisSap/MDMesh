@@ -5,7 +5,9 @@ import com.mdmesh.proto.HardwareInfo
 import com.mdmesh.proto.IdentityInfo
 import com.mdmesh.proto.SecurityPosture
 import com.mdmesh.proto.TelemetrySnapshot
+import com.mdmesh.proto.DndHelperStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 
 /**
@@ -18,6 +20,7 @@ class TelemetryAssembler(
     private val identity: () -> IdentityInfo,
     private val dynamic: () -> DynamicState,
     private val security: () -> SecurityPosture,
+    private val dndHelper: suspend () -> DndHelperStatus? = { null },
 ) : TelemetrySource {
     // A GPS fix can take seconds: collect off the caller's thread (the check-in service calls from Main).
     override suspend fun snapshot(): TelemetrySnapshot = withContext(Dispatchers.IO) {
@@ -26,6 +29,7 @@ class TelemetryAssembler(
             hardware = runCatching { hardware() }.getOrNull(),
             identity = runCatching { identity() }.getOrNull(),
             security = runCatching { security() }.getOrNull(),
+            dndHelper = try { dndHelper() } catch (e: CancellationException) { throw e } catch (_: Exception) { null },
         )
     }
 }

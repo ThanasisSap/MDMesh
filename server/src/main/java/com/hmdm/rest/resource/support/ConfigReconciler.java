@@ -5,13 +5,16 @@ import com.hmdm.persistence.AgentCommandDAO;
 import com.hmdm.persistence.UnsecureDAO;
 import com.hmdm.persistence.domain.AgentCommand;
 import com.hmdm.persistence.domain.Application;
+import com.hmdm.persistence.domain.ApplicationVersion;
 import com.hmdm.persistence.domain.Configuration;
 import com.hmdm.persistence.domain.Device;
 import com.hmdm.rest.json.agent.DesiredAppPermissions;
 import com.hmdm.rest.json.agent.DesiredConfig;
+import com.hmdm.rest.json.agent.DesiredDndProtection;
 import com.hmdm.util.AgentCapabilityTokens;
 import com.hmdm.util.ConfigReconcileDecision;
 import com.hmdm.util.DesiredConfigBuilder;
+import com.hmdm.util.InstallIntegrity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,6 +50,7 @@ public class ConfigReconciler {
     private final AgentCommandDAO commandDAO;
     private final ExtensionPoints extensionPoints;
     private final KioskBackgroundImageUrls backgroundImageUrls;
+    private final ApkHashResolver apkHashResolver;
 
     /**
      * @param extensionPoints     the server plugins' policy keys, from the plugins on for each configuration's
@@ -56,11 +60,17 @@ public class ConfigReconciler {
      */
     @Inject
     public ConfigReconciler(UnsecureDAO unsecureDAO, AgentCommandDAO commandDAO, ExtensionPoints extensionPoints,
-                            KioskBackgroundImageUrls backgroundImageUrls) {
+                            KioskBackgroundImageUrls backgroundImageUrls, ApkHashResolver apkHashResolver) {
         this.unsecureDAO = unsecureDAO;
         this.commandDAO = commandDAO;
         this.extensionPoints = extensionPoints;
         this.backgroundImageUrls = backgroundImageUrls;
+        this.apkHashResolver = apkHashResolver;
+    }
+
+    public ConfigReconciler(UnsecureDAO unsecureDAO, AgentCommandDAO commandDAO, ExtensionPoints extensionPoints,
+                            KioskBackgroundImageUrls backgroundImageUrls) {
+        this(unsecureDAO, commandDAO, extensionPoints, backgroundImageUrls, null);
     }
 
     /** Sends the stored kiosk background image URL as is (tests that don't involve the image). */
@@ -81,11 +91,40 @@ public class ConfigReconciler {
         if (backgroundImageUrls != null) cfg.setBackgroundImageUrl(backgroundImageUrls.current(cfg));
         List<Application> apps = unsecureDAO.getPlainConfigurationAppsOptimized(cfg.getId());
         DesiredConfig doc = DesiredConfigBuilder.build(cfg, apps, extensionPoints.contributors(cfg.getCustomerId()));
+        if (cfg.getDndProtectionEnabled() != null) {
+            doc.setDndProtection(dndProtection(cfg));
+            doc.setRevision(DesiredConfigBuilder.revision(doc));
+        }
         if (doc.getAppRestrictions() == null) {
             doc.setAppRestrictions(java.util.Collections.emptyMap());
             doc.setRevision(DesiredConfigBuilder.revision(doc));
         }
         return doc;
+    }
+
+    private DesiredDndProtection dndProtection(Configuration cfg) {
+        DesiredDndProtection policy = new DesiredDndProtection();
+        policy.setEnabled(Boolean.TRUE.equals(cfg.getDndProtectionEnabled()));
+        if (!policy.isEnabled() || cfg.getDndHelperApplicationId() == null) return policy;
+        Application app = unsecureDAO.findApplicationById(cfg.getDndHelperApplicationId());
+        if (app == null || !"com.mdmesh.dndhelper".equals(app.getPkg())
+                || !(app.getCustomerId() == cfg.getCustomerId() || app.isCommonApplication())
+                || app.getLatestVersion() == null) return policy;
+        ApplicationVersion version = unsecureDAO.findApplicationVersionById(app.getLatestVersion());
+        if (version == null || !app.getId().equals(version.getApplicationId()) || version.isSplit()
+                || version.getParts() != null && !version.getParts().trim().isEmpty()
+                || version.getVersionCode() <= 0 || version.getUrl() == null
+                || !(version.getUrl().startsWith("https://") || version.getUrl().startsWith("http://"))) return policy;
+        policy.setUrl(version.getUrl());
+        policy.setVersionCode(version.getVersionCode());
+        try {
+            String hash = apkHashResolver == null ? InstallIntegrity.normalizeHex(version.getApkHash())
+                    : InstallIntegrity.hostedThenStored(apkHashResolver, url -> version.getApkHash()).sha256Hex(version.getUrl());
+            policy.setSha256(hash);
+        } catch (Exception e) {
+            logger.warn("DND Helper APK hash unavailable for configuration {}: {}", cfg.getId(), e.getMessage());
+        }
+        return policy;
     }
 
     /**
@@ -103,7 +142,18 @@ public class ConfigReconciler {
             doc.setAppRestrictions(null);
             doc.setRevision(DesiredConfigBuilder.revision(doc));
         }
+        if (doc != null && (!AgentCapabilityTokens.isAllowed(DesiredConfigBuilder.DND_PROTECTION_CAPABILITY, deviceTokens)
+                || !deliverableDnd(doc.getDndProtection()))) {
+            doc.setDndProtection(null);
+            doc.setRevision(DesiredConfigBuilder.revision(doc));
+        }
         return doc;
+    }
+
+    /** Never deliver an enabled section that lacks the integrity metadata required by the wire contract. */
+    private static boolean deliverableDnd(DesiredDndProtection dnd) {
+        return dnd == null || !dnd.isEnabled() || dnd.getUrl() != null && dnd.getVersionCode() != null
+                && InstallIntegrity.normalizeHex(dnd.getSha256()) != null;
     }
 
     private static boolean managesAppPermissions(Set<String> deviceTokens) {
@@ -122,17 +172,22 @@ public class ConfigReconciler {
         if (doc == null) return null;
         List<DesiredAppPermissions> rules = doc.getAppPermissions();
         java.util.Map<String, String> restrictions = doc.getAppRestrictions();
+        DesiredDndProtection dnd = doc.getDndProtection();
         boolean omitPermissions = rules != null && rules.isEmpty() && !managesAppPermissions(deviceTokens);
         boolean omitRestrictions = restrictions != null && restrictions.isEmpty()
                 && !AgentCapabilityTokens.isAllowed(DesiredConfigBuilder.APP_RESTRICTIONS_CAPABILITY, deviceTokens);
-        if (!omitPermissions && !omitRestrictions) return doc.getRevision();
+        boolean omitDnd = dnd != null && !dnd.isEnabled()
+                && !AgentCapabilityTokens.isAllowed(DesiredConfigBuilder.DND_PROTECTION_CAPABILITY, deviceTokens);
+        if (!omitPermissions && !omitRestrictions && !omitDnd) return doc.getRevision();
         if (omitPermissions) doc.setAppPermissions(null);
         if (omitRestrictions) doc.setAppRestrictions(null);
+        if (omitDnd) doc.setDndProtection(null);
         try {
             return DesiredConfigBuilder.revision(doc);
         } finally {
             doc.setAppPermissions(rules);
             doc.setAppRestrictions(restrictions);
+            doc.setDndProtection(dnd);
         }
     }
 

@@ -10,6 +10,14 @@ Unreleased.
 ## Unreleased
 
 Under the hood
+- Reconcile DND Helper protection safely, retry temporary install failures and report missing notification policy access.
+- Show DND Helper protection and its reported status in the console for compatible Device Owner agents.
+- Store DND Helper protection per configuration and send the selected Library APK to agents that advertise DND protection support; older agents are unchanged.
+- Prepare automatic DND Helper reconciliation with verified APK installation, bounded retries and offline policy storage; configuration integration follows later.
+- Preserve existing protected packages when the agent protects itself from user controls.
+- Disable the agent's temporary DND diagnostic to avoid interference with the DND Helper.
+- Add an independent, offline DigiParts DND Helper debug app for device testing.
+- The temporary DND diagnostic now checks at startup and retries up to five times when DND remains active.
 - Add a separate DigiParts test build override for the server and console, with its own enrollment APK URL.
 - Configurations can block or hide assigned apps on compatible Device Owner agents; removing the policy releases it.
 - The agent tracks blocked and hidden packages separately, and releases its restrictions if an app becomes protected.

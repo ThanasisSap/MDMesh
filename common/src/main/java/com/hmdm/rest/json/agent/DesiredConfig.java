@@ -39,4 +39,5 @@ public class DesiredConfig {
     private List<DesiredAppPermissions> appPermissions;
     /** Package restrictions; null means unsupported, empty releases previous restrictions. */
     private Map<String, String> appRestrictions;
+    private DesiredDndProtection dndProtection;
 }

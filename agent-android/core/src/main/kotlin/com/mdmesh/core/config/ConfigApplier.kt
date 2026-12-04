@@ -18,6 +18,7 @@ import com.mdmesh.policy.wifi.WifiRadioPolicy
 import com.mdmesh.proto.ConfigApplyPayload
 import com.mdmesh.proto.ConfigApplyResult
 import com.mdmesh.proto.ConfigOutcome
+import com.mdmesh.proto.ConfigDndProtection
 import com.mdmesh.proto.DeviceAction
 import com.mdmesh.proto.KioskApplyPayload
 import kotlinx.coroutines.CancellationException
@@ -63,6 +64,7 @@ class ConfigApplier(
     private val grantLock: PermissionGrantLock = PermissionGrantLock(),
     private val userSetup: UserSetup = UserSetup.Complete,
     private val appRestrictions: AppRestrictions? = null,
+    private val applyDndProtection: (suspend (ConfigDndProtection) -> String)? = null,
 ) {
     private val mutex = Mutex()
 
@@ -216,19 +218,36 @@ class ConfigApplier(
             }
         }
         applyAppPermissions(doc, previous, unreleased, outcomes)
-        applyAppRestrictions(doc, outcomes)
+        applyAppRestrictions(doc, previous, outcomes)
+        doc.dndProtection?.let { policy ->
+            outcomes["dndProtection"] = try {
+                applyDndProtection?.invoke(policy) ?: ConfigOutcome.UNSUPPORTED
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ConfigOutcome.failed(e.message ?: "DND protection unavailable")
+            }
+        }
         val result = ConfigApplyResult(doc.revision, outcomes)
         if (persist && succeeded(result)) store.save(doc)
         return result
     }
 
-    private fun applyAppRestrictions(doc: ConfigApplyPayload, outcomes: MutableMap<String, String>) {
-        doc.appRestrictions?.let { restrictions ->
-            runCatching { checkNotNull(appRestrictions).apply(restrictions) }
+    private fun applyAppRestrictions(doc: ConfigApplyPayload, previous: List<ConfigApplyPayload>, outcomes: MutableMap<String, String>) {
+        val protected = (doc.dndProtection ?: previous.lastOrNull { it.dndProtection != null }?.dndProtection)?.enabled == true
+        val restrictions = doc.appRestrictions ?: if (protected) previous.lastOrNull { it.appRestrictions != null }?.appRestrictions else null
+        restrictions?.let {
+            runCatching { checkNotNull(appRestrictions).apply(it, if (protected) setOf("com.mdmesh.dndhelper") else emptySet()) }
                 .onSuccess { outcomes.putAll(it) }
                 .onFailure {
                     outcomes["appRestrictions"] = ConfigOutcome.failed(it.message ?: "app restrictions unavailable")
                 }
+        }
+        if (restrictions == null && protected && appRestrictions != null) {
+            val helper = setOf("com.mdmesh.dndhelper")
+            runCatching { checkNotNull(appRestrictions).apply(emptyMap(), helper, helper) }
+                .onSuccess { outcomes.putAll(it) }
+                .onFailure { outcomes["appRestrictions"] = ConfigOutcome.failed(it.message ?: "app restrictions unavailable") }
         }
     }
 

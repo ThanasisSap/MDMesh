@@ -267,11 +267,13 @@ object AgentModule {
         identity: IdentityCollector,
         dynamic: DynamicStateCollector,
         security: SecurityCollector,
+        helper: com.mdmesh.agent.dnd.HelperReconciler,
     ): TelemetrySource = TelemetryAssembler(
         hardware = { deviceInfo.collect() },
         identity = { identity.collect() },
         dynamic = { dynamic.collect() },
         security = { security.collect() },
+        dndHelper = { helper.inspect() },
     )
 
     // --- Command handlers (multibound). Add a command == add one @IntoSet provider. ---
@@ -506,9 +508,20 @@ object AgentModule {
         userSetup: AndroidUserSetup,
         @ApplicationContext context: Context,
         handle: DpmHandle,
+        helper: com.mdmesh.agent.dnd.HelperReconciler,
     ): ConfigApplier = ConfigApplier(registry::togglePolicies, kiosk, location::set, store,
         setPowerMode = power::set, appPermissions = appPermissions, grantLock = grantLock, userSetup = userSetup,
-        appRestrictions = AppRestrictions(context, handle))
+        appRestrictions = AppRestrictions(context, handle), applyDndProtection = { policy ->
+            val mode = if (policy.enabled) com.mdmesh.agent.dnd.HelperPolicy.Mode.ENABLED
+                else com.mdmesh.agent.dnd.HelperPolicy.Mode.DISABLED
+            val result = helper.approve(com.mdmesh.agent.dnd.HelperPolicy(mode, policy.url, policy.versionCode, policy.sha256))
+            when (result.state) {
+                "error" -> com.mdmesh.proto.ConfigOutcome.failed(result.error ?: "Helper error")
+                "access_required" -> com.mdmesh.proto.ConfigOutcome.deferred("access_required")
+                "starting" -> com.mdmesh.proto.ConfigOutcome.deferred("Helper starting")
+                else -> com.mdmesh.proto.ConfigOutcome.APPLIED
+            }
+        })
 
     /** The one lock for both writers of per-app grant states: the configuration's rules and the kiosk guard. */
     @Provides

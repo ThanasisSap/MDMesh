@@ -225,6 +225,9 @@ public class ConfigurationResource {
                     "a refusal is an ERROR whose message is the first problem's key and whose data lists them all. " +
                     "applicationUsageParameters are upserted and never removed. " +
                     "A connectivityMode other than adaptive, alwaysOn or null is refused with HTTP 400. " +
+                    "DND protection: dndProtectionEnabled and dndHelperApplicationId are optional; omitted values " +
+                    "keep their stored values. Enabling requires an accessible com.mdmesh.dndhelper Library APK. " +
+                    "Set dndHelperClearSelection to true while disabled to clear the selection. " +
                     "Kiosk background image: backgroundImageAction is keep (the default), replace or remove. replace " +
                     "takes backgroundImageFileId, an uploaded file (PNG, JPEG or WebP, at most 10 MB and 16 megapixels), " +
                     "and the server sets backgroundImageUrl and backgroundImageSha256 from it; remove clears all three. " +
@@ -276,6 +279,7 @@ public class ConfigurationResource {
                         return Response.PERMISSION_DENIED();
                     }
                     validateKioskPin(configuration, null);
+                    validateDndProtection(configuration, null);
                     imageApplied = canonicalizeBackgroundImage(configuration, null);
                     imageHeld = imageApplied;
                     applyLocationServicesUpdate(configuration, null);
@@ -299,6 +303,7 @@ public class ConfigurationResource {
                         return Response.PERMISSION_DENIED();
                     }
                     Configuration stored = configurationDAO.getConfigurationById(id);
+                    validateDndProtection(configuration, stored);
                     validateKioskPin(configuration, stored);
                     imageApplied = canonicalizeBackgroundImage(configuration, stored);
                     imageHeld = imageApplied;
@@ -329,6 +334,47 @@ public class ConfigurationResource {
         } finally {
             // Written (the configuration references the file) or failed: the save no longer holds it.
             if (imageHeld != null) imageHeld.release();
+        }
+    }
+
+    /** A legacy client may omit both fields; omission keeps the stored policy and selection. */
+    private void validateDndProtection(Configuration requested, Configuration stored) {
+        Boolean enabled = requested.getDndProtectionEnabled() != null ? requested.getDndProtectionEnabled()
+                : stored == null ? Boolean.FALSE : stored.getDndProtectionEnabled();
+        Integer id = requested.getDndHelperApplicationId() != null ? requested.getDndHelperApplicationId()
+                : stored == null ? null : stored.getDndHelperApplicationId();
+        if (Boolean.TRUE.equals(requested.getDndHelperClearSelection())) {
+            if (Boolean.TRUE.equals(enabled) || requested.getDndHelperApplicationId() != null)
+                throw new BadRequestException("Disable DND protection before clearing its Helper selection");
+            return;
+        }
+        if (stored != null && java.util.Objects.equals(enabled, stored.getDndProtectionEnabled())
+                && java.util.Objects.equals(id, stored.getDndHelperApplicationId())) return;
+        // A broken or removed APK must never prevent an administrator from disabling enforcement.
+        if (!Boolean.TRUE.equals(enabled) && (id == null || stored != null
+                && id.equals(stored.getDndHelperApplicationId()))) return;
+        if (id == null) {
+            if (Boolean.TRUE.equals(enabled)) throw new BadRequestException("Select a DND Helper application");
+            return;
+        }
+        Application app;
+        try {
+            app = applicationDAO.getApplicationById(id);
+        } catch (com.hmdm.security.SecurityException e) {
+            throw new BadRequestException("DND Helper application is not available");
+        }
+        int customerId = stored != null ? stored.getCustomerId()
+                : SecurityContext.get().getCurrentUser().get().getCustomerId();
+        if (app == null || !(app.isCommonApplication() || app.getCustomerId() == customerId)
+                || !"com.mdmesh.dndhelper".equals(app.getPkg())
+                || app.getType() != null && app.getType() != ApplicationType.app || app.getLatestVersion() == null) {
+            throw new BadRequestException("Select the DND Helper APK from the application library");
+        }
+        ApplicationVersion version = applicationDAO.findApplicationVersionById(app.getLatestVersion());
+        if (version == null || !id.equals(version.getApplicationId()) || version.getVersionCode() <= 0
+                || version.getUrl() == null || !(version.getUrl().startsWith("https://") || version.getUrl().startsWith("http://"))
+                || version.getParts() != null && !version.getParts().trim().isEmpty() || version.isSplit()) {
+            throw new BadRequestException("DND Helper needs a single APK with a URL and version code");
         }
     }
 

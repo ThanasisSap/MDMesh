@@ -14,79 +14,48 @@ import androidx.core.content.ContextCompat
 class DndDiagnostic(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
-    private val gate = DndAttemptGate()
+    private var registered = false
+    private var closed = false
+    private val cycle = DndRetryCycle(
+        readFilter = { manager.currentInterruptionFilter },
+        hasAccess = { manager.isNotificationPolicyAccessGranted },
+        requestAll = { manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL) },
+        schedule = { task -> handler.postDelayed(task, SETTLE_DELAY_MS) },
+        cancel = { task -> handler.removeCallbacks(task) },
+        log = { message -> Log.i(TAG, message) },
+    )
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED) return
-            val before = manager.currentInterruptionFilter
-            val access = manager.isNotificationPolicyAccessGranted
-            Log.i(TAG, "broadcast: filter=${name(before)} ($before), policyAccess=$access")
-            if (!gate.observe(before, access)) return
-            Log.i(TAG, "attempt: before=${name(before)} ($before), requesting ALL")
-            try {
-                manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
-                val after = manager.currentInterruptionFilter
-                Log.i(TAG, "attempt: immediate after=${name(after)} ($after)")
-                handler.postDelayed({
-                    val settled = manager.currentInterruptionFilter
-                    Log.i(TAG, "attempt: after 1s=${name(settled)} ($settled)")
-                }, SETTLE_DELAY_MS)
-            } catch (e: SecurityException) {
-                Log.e(TAG, "attempt failed: policy access denied", e)
-            } catch (@Suppress("TooGenericExceptionCaught") e: RuntimeException) {
-                Log.e(TAG, "attempt failed", e)
+            if (intent.action == NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED) {
+                cycle.observe(manager.currentInterruptionFilter, "broadcast")
             }
         }
     }
 
     fun start() {
-        ContextCompat.registerReceiver(context, receiver,
-            IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED), ContextCompat.RECEIVER_EXPORTED)
-        val initial = manager.currentInterruptionFilter
-        gate.initialize(initial)
-        val access = manager.isNotificationPolicyAccessGranted
-        Log.i(TAG, "started: initial=${name(initial)} ($initial), policyAccess=$access")
+        if (registered || closed) return
+        ContextCompat.registerReceiver(
+            context, receiver, IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED),
+            ContextCompat.RECEIVER_EXPORTED,
+        )
+        registered = true
+        cycle.observe(manager.currentInterruptionFilter, "startup")
     }
 
     fun stop() {
-        handler.removeCallbacksAndMessages(null)
-        context.unregisterReceiver(receiver)
+        closed = true
+        cycle.stop()
+        if (registered) {
+            registered = false
+            context.unregisterReceiver(receiver)
+        }
         Log.i(TAG, "stopped")
     }
 
     companion object {
         const val TAG = "DIGIPARTS_DND_TEST"
         private const val SETTLE_DELAY_MS = 1000L
-        // Set false to disable this temporary experiment in every build.
-        private const val TEST_ENABLED = true
+        private const val TEST_ENABLED = false
         val enabled: Boolean get() = TEST_ENABLED
-
-        private fun name(filter: Int): String = when (filter) {
-            NotificationManager.INTERRUPTION_FILTER_ALL -> "ALL"
-            NotificationManager.INTERRUPTION_FILTER_PRIORITY -> "PRIORITY"
-            NotificationManager.INTERRUPTION_FILTER_NONE -> "NONE"
-            NotificationManager.INTERRUPTION_FILTER_ALARMS -> "ALARMS"
-            else -> "UNKNOWN"
-        }
-    }
-}
-
-/** One attempt per active period, including when a call fails or broadcasts repeat. */
-internal class DndAttemptGate {
-    private var attempted = false
-
-    fun initialize(filter: Int) {
-        attempted = filter != NotificationManager.INTERRUPTION_FILTER_ALL
-    }
-
-    @Suppress("ReturnCount")
-    fun observe(filter: Int, access: Boolean): Boolean {
-        if (filter == NotificationManager.INTERRUPTION_FILTER_ALL) {
-            attempted = false
-            return false
-        }
-        if (filter == NotificationManager.INTERRUPTION_FILTER_UNKNOWN || attempted || !access) return false
-        attempted = true
-        return true
     }
 }

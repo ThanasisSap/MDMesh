@@ -45,6 +45,7 @@ public final class DesiredConfigBuilder {
     /** Agent support token for the optional per-app runtime permission document section. */
     public static final String APP_PERMISSIONS_CAPABILITY = "app.runtimePermissions";
     public static final String APP_RESTRICTIONS_CAPABILITY = "app.packageRestrictions";
+    public static final String DND_PROTECTION_CAPABILITY = "app.dndProtection";
     public static final String POLICY_PREFIX = "policies.";
     public static final String KEY_KIOSK = "kiosk";
     public static final String KEY_LOCATION = "location";

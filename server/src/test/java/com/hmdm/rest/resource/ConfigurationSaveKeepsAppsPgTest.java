@@ -49,6 +49,44 @@ public class ConfigurationSaveKeepsAppsPgTest {
     private int outside, outsideVersion;      // not in the configuration
     private int id;
 
+    @Test
+    public void dndPolicyRoundTripsAndOldClientsCannotClearIt() throws Exception {
+        assertEquals(false, read().get("dndProtectionEnabled").asBoolean());
+        int helper = app("com.mdmesh.dndhelper");
+        int version = latest(helper);
+        DB.sql("UPDATE applicationVersions SET versionCode=3, url='https://example.test/helper.apk' WHERE id=" + version);
+        ObjectNode body = read();
+        body.put("dndProtectionEnabled", true).put("dndHelperApplicationId", helper);
+        save(body);
+        assertTrue(read().get("dndProtectionEnabled").asBoolean());
+        assertEquals(helper, read().get("dndHelperApplicationId").asInt());
+        body = read();
+        body.remove("dndProtectionEnabled"); body.remove("dndHelperApplicationId");
+        save(body);
+        assertTrue(read().get("dndProtectionEnabled").asBoolean());
+        assertEquals(helper, read().get("dndHelperApplicationId").asInt());
+        // Even a broken latest APK cannot stop an administrator disabling the policy.
+        DB.sql("UPDATE applicationVersions SET versionCode=0 WHERE id=" + version);
+        body = read();
+        body.put("dndProtectionEnabled", false);
+        save(body);
+        assertEquals(false, read().get("dndProtectionEnabled").asBoolean());
+        body = read();
+        body.put("dndProtectionEnabled", false).remove("dndHelperApplicationId");
+        body.put("dndHelperClearSelection", true);
+        save(body);
+        assertTrue(read().get("dndHelperApplicationId").isNull());
+    }
+
+    @Test
+    public void dndCannotSelectAnotherPackageOrEnableWithoutHelper() throws Exception {
+        ObjectNode body = read();
+        body.put("dndProtectionEnabled", true);
+        try { save(body); fail("missing Helper accepted"); } catch (BadRequestException expected) { }
+        body.put("dndHelperApplicationId", installed);
+        try { save(body); fail("wrong package accepted"); } catch (BadRequestException expected) { }
+    }
+
     @Before
     public void setUp() throws Exception {
         customer = DB.customer();

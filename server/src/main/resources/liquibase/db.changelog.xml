@@ -3340,4 +3340,11 @@
         <rollback>ALTER TABLE device_state DROP COLUMN reportedImeis;</rollback>
     </changeSet>
 
+    <changeSet id="26.12.04-dnd-protection" author="mdmesh" context="common">
+        <comment>DND protection is off by default; the Helper is an application library entry.</comment>
+        <sql>ALTER TABLE configurations ADD COLUMN dndProtectionEnabled BOOLEAN NOT NULL DEFAULT FALSE;
+            ALTER TABLE configurations ADD COLUMN dndHelperApplicationId INTEGER REFERENCES applications(id);</sql>
+        <rollback>ALTER TABLE configurations DROP COLUMN dndHelperApplicationId;
+            ALTER TABLE configurations DROP COLUMN dndProtectionEnabled;</rollback>
+    </changeSet>
 </databaseChangeLog>

@@ -10,6 +10,18 @@ data class TelemetrySnapshot(
     val hardware: HardwareInfo? = null,
     val identity: IdentityInfo? = null,
     val security: SecurityPosture? = null,
+    val dndHelper: DndHelperStatus? = null,
+)
+
+@Serializable
+data class DndHelperStatus(
+    val state: String,
+    val version: String? = null,
+    val versionCode: Long? = null,
+    val policyAccess: Boolean? = null,
+    val serviceRunning: Boolean? = null,
+    val enabled: Boolean? = null,
+    val error: String? = null,
 )
 
 @Serializable

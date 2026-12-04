@@ -40,6 +40,8 @@ import com.mdmesh.core.di.DownloadHttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -48,6 +50,7 @@ import java.io.FileNotFoundException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -81,6 +84,8 @@ data class InstallRequest(
      * PackageInstaller session (the only correct way to install splits). Empty = single-APK install.
      */
     val parts: List<ApkPart> = emptyList(),
+    /** Require a single APK matching this package's current signing certificate and the exact requested version. */
+    val sameSignerAs: String? = null,
 ) {
     /** Normalized part list: the explicit [parts], or the single [url]/[localPath] as one part. */
     val apkParts: List<ApkPart>
@@ -152,6 +157,7 @@ class InstallManager @Inject constructor(
     private val httpsClient by lazy { httpClient.newBuilder().followSslRedirects(false).build() }
 
     private val downloads = DownloadCache({ context.cacheDir }, owner = Process.myPid())
+    private val packageLocks = ConcurrentHashMap<String, Mutex>()
 
     /**
      * Downloads (or reads) the APK, applies the version policy, then performs a silent
@@ -163,7 +169,8 @@ class InstallManager @Inject constructor(
         fun ended(how: String) =
             Log.i(TAG, "install ${req.packageName}: $how after ${SystemClock.elapsedRealtime() - started} ms")
         return try {
-            installOnce(req).also { ended(logName(it)) }
+            packageLocks.computeIfAbsent(req.packageName) { Mutex() }.withLock { installOnce(req) }
+                .also { ended(logName(it)) }
         } catch (e: CancellationException) {
             ended("stopped")
             throw e
@@ -174,6 +181,16 @@ class InstallManager @Inject constructor(
     }
 
     private suspend fun installOnce(req: InstallRequest): InstallOutcome {
+        if (req.sameSignerAs != null) {
+            req.integrityProblem?.let { return InstallOutcome.Failure(null, it) }
+            if (req.parts.isNotEmpty() || req.versionCode == null || req.versionCode <= 0) {
+                return InstallOutcome.Failure(null, "strict APK verification requires one APK and a version code")
+            }
+            val installed = installedVersionCode(req.packageName)
+            if (installed != null && context.packageManager.checkSignatures(req.packageName, req.sameSignerAs) != PackageManager.SIGNATURE_MATCH) {
+                return InstallOutcome.Failure(null, "installed package signing certificate mismatch")
+            }
+        }
         // 0. Integrity gate (when the server guarantees hashes) — refuse before any network or session work.
         integrity.problem(req)?.let { return InstallOutcome.Failure(status = null, reason = it) }
 
@@ -186,6 +203,12 @@ class InstallManager @Inject constructor(
                     status = null,
                     reason = "downgrade blocked for ${req.packageName}: uninstall the current version first",
                 )
+        }
+
+        // A previous commit can still finish after its result timed out or the agent restarted.
+        // Do not download or create a competing session while Android still owns one for this package.
+        if (req.sameSignerAs != null && packageInstaller.mySessions.any { it.appPackageName == req.packageName }) {
+            return InstallOutcome.Failure(null, "install session already pending for ${req.packageName}")
         }
 
         // 2. Obtain every part (single APK, or base + splits of a bundle), verifying each
@@ -214,6 +237,11 @@ class InstallManager @Inject constructor(
                         return InstallOutcome.Failure(null, "checksum mismatch: expected $expected got $actual")
                     }
                 }
+            }
+
+            if (req.sameSignerAs != null) {
+                val problem = verifyArchive(req, fetched.single())
+                if (problem != null) return InstallOutcome.Failure(null, problem)
             }
 
             // 3. Create + write EVERY part into ONE session + commit, awaiting the broadcast result.
@@ -252,7 +280,10 @@ class InstallManager @Inject constructor(
 
     /** Silently uninstalls [packageName], awaiting the platform's result. */
     @SuppressLint("MissingPermission") // Device Owner holds DELETE_PACKAGES (declared in the app)
-    suspend fun uninstall(packageName: String): InstallOutcome {
+    suspend fun uninstall(packageName: String): InstallOutcome =
+        packageLocks.computeIfAbsent(packageName) { Mutex() }.withLock { uninstallOnce(packageName) }
+
+    private suspend fun uninstallOnce(packageName: String): InstallOutcome {
         if (installedVersionCode(packageName) == null) {
             return InstallOutcome.Skipped("not installed: $packageName")
         }
@@ -390,6 +421,25 @@ class InstallManager @Inject constructor(
             info.versionCode.toLong()
         }
     }.getOrNull()
+
+    @Suppress("DEPRECATION")
+    private fun verifyArchive(req: InstallRequest, file: File): String? {
+        val pm = context.packageManager
+        val flag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES
+            else PackageManager.GET_SIGNATURES
+        val archive = pm.getPackageArchiveInfo(file.absolutePath, flag) ?: return "invalid APK archive"
+        val expected = runCatching { pm.getPackageInfo(requireNotNull(req.sameSignerAs), flag) }
+            .getOrNull() ?: return "trusted signing package unavailable"
+        fun signatures(info: PackageInfo): Set<String> {
+            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.signingInfo?.apkContentsSigners
+                else info.signatures
+            return signatures?.map { it.toCharsString() }?.toSet().orEmpty()
+        }
+        val version = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) archive.longVersionCode
+            else archive.versionCode.toLong()
+        return strictApkProblem(req.packageName, requireNotNull(req.versionCode), archive.packageName,
+            version, signatures(archive), signatures(expected))
+    }
 
     private fun launchApp(packageName: String) {
         context.packageManager.getLaunchIntentForPackage(packageName)?.let { intent ->

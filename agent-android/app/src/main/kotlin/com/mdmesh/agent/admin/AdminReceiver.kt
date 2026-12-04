@@ -131,7 +131,9 @@ class AdminReceiver : DeviceAdminReceiver() {
             val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
                 ?: return
             if (!dpm.isDeviceOwnerApp(context.packageName)) return
-            dpm.setUserControlDisabledPackages(componentName(context), listOf(context.packageName))
+            val admin = componentName(context)
+            HelperProtection.protectAgent(dpm, admin, context.packageName)
+            HelperProtection.restore(context)
         }
     }
 
@@ -178,3 +180,6 @@ class AdminReceiver : DeviceAdminReceiver() {
             ComponentName(context.applicationContext, AdminReceiver::class.java)
     }
 }
+
+internal fun withAgentProtected(protected: List<String>, agent: String): List<String> =
+    (protected + agent).distinct()

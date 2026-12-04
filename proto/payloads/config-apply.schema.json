@@ -28,6 +28,18 @@
     },
     "location": { "type": "object", "properties": { "mode": { "enum": ["passive", "active", "off"], "description": "active = fresh fix each check-in (GPS), passive = last-known (console: Last known (passive), formerly Network), off = read no location (Do not track; 1.4, older agents treat it as passive and the server drops what they report)" } } },
     "connectivity": { "type": "object", "properties": { "mode": { "enum": ["adaptive", "alwaysOn"], "description": "1.5: the live-connection mode, the same modes as device.powerMode. adaptive = hold the wake socket only while the screen is on or charging (battery-saver, the agent default); alwaysOn = hold it 24/7. Absent = not managed (the device keeps its mode). Older agents ignore it." } } },
+    "dndProtection": {
+      "type": "object",
+      "description": "Optional Helper policy. Omission leaves an existing policy unchanged; disabled stops enforcement without installing an APK.",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "url": { "type": "string" },
+        "versionCode": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" }
+      },
+      "allOf": [{ "if": { "properties": { "enabled": { "const": true } } }, "then": { "required": ["url", "versionCode", "sha256"] } }]
+    },
     "appRestrictions": {
       "type": "object",
       "description": "Package restrictions, sent only to agents advertising app.packageRestrictions. An empty object releases previous restrictions; an absent field leaves them unchanged.",

@@ -80,6 +80,21 @@ class InstallManagerDownloadTest {
         InstallRequest(url = "http://lan/app.apk", packageName = "com.example.absent", sha256 = sha256)
 
     @Test
+    fun `strict installs require a digest and version before fetching and reject an invalid archive`() = runBlocking {
+        var fetches = 0
+        val manager = manager { chain -> fetches++; respond(chain, 200, apk) }
+        val strict = request().copy(versionCode = 3, sameSignerAs = context.packageName)
+        val missingDigest = manager.install(strict.copy(sha256 = null)) as InstallOutcome.Failure
+        assertTrue(missingDigest.reason.contains("no sha256"))
+        assertTrue(manager.install(strict.copy(versionCode = null)) is InstallOutcome.Failure)
+        assertEquals(0, fetches)
+        val invalidArchive = manager.install(strict) as InstallOutcome.Failure
+        assertEquals("invalid APK archive", invalidArchive.reason)
+        assertEquals(1, fetches)
+        assertEquals(emptyList<java.io.File>(), leftovers())
+    }
+
+    @Test
     fun `an install cancelled mid-download releases its file`() = runBlocking {
         val entered = CountDownLatch(1)
         val proceed = CountDownLatch(1)

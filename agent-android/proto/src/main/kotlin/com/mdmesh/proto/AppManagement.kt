@@ -16,7 +16,8 @@ object AppManagement {
 
     /** Device Owner package suspension and hiding. */
     const val PACKAGE_RESTRICTIONS = "packageRestrictions"
+    const val DND_PROTECTION = "dndProtection"
 
     /** Keys (before the `app.` prefix) advertised in `capabilities.appManagement` when Device Owner. */
-    val DEVICE_OWNER_KEYS: List<String> = listOf(SILENT_INSTALL, RUNTIME_PERMISSIONS, PACKAGE_RESTRICTIONS)
+    val DEVICE_OWNER_KEYS: List<String> = listOf(SILENT_INSTALL, RUNTIME_PERMISSIONS, PACKAGE_RESTRICTIONS, DND_PROTECTION)
 }

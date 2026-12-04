@@ -121,6 +121,16 @@ export function FieldControl({ def, value, stored, onChange, disabled, labelId, 
     }
     case 'app':
       return <AppSelect {...aria} value={value} apps={apps} assigned={assigned} disabled={disabled} onChange={onChange} />;
+    case 'helperApp':
+      return (
+        <Select {...aria} className="v2-cfged-ctl" value={value == null ? '' : String(value)} disabled={disabled}
+          onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}>
+          <option value="">None</option>
+          {apps.filter((app) => app.pkg === 'com.mdmesh.dndhelper').map((app) => (
+            <option key={app.id} value={String(app.id)}>{app.name} ({app.version ?? 'latest'})</option>
+          ))}
+        </Select>
+      );
     case 'int':
       return (
         <Input

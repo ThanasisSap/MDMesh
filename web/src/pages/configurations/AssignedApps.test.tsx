@@ -191,7 +191,8 @@ describe('assigned apps: search, filter and sort', () => {
     expect(names()).toEqual(['Chrome']);
     pick(/^Hide/);
     expect(names()).toEqual(['Maps']);
-    expect(saveBar()?.textContent).toContain('2 unsaved changes');
+    // The editor counts the assigned-app list as one changed section, even when two rows changed.
+    expect(saveBar()?.textContent).toContain('1 unsaved change');
   });
 
   it('sorts by name, package and what happens on devices', async () => {

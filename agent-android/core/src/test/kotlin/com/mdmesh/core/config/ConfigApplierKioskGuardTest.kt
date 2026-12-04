@@ -15,6 +15,7 @@ import com.mdmesh.core.testing.fixedToggles
 import com.mdmesh.kiosk.KioskResult
 import com.mdmesh.proto.ConfigApplyPayload
 import com.mdmesh.proto.ConfigAppPermissions
+import com.mdmesh.proto.ConfigDndProtection
 import com.mdmesh.proto.ConfigOutcome
 import com.mdmesh.proto.KioskApplyPayload
 import com.mdmesh.policy.AppPermissionOutcome
@@ -42,6 +43,29 @@ class ConfigApplierKioskGuardTest {
         ComponentName("com.mdmesh.agent", "b"), guard = guard,
     ) { false }
     private val applier = ConfigApplier(fixedToggles(), kiosk, {}, store, setPowerMode = {})
+
+    @Test fun `DND section is passed to the adapter and omission leaves it alone`() = runTest {
+        val received = mutableListOf<ConfigDndProtection>()
+        val a = ConfigApplier(fixedToggles(), kiosk, {}, store, setPowerMode = {}, applyDndProtection = {
+            received += it
+            ConfigOutcome.APPLIED
+        })
+        a.apply(ConfigApplyPayload(revision = "old"))
+        assertTrue(received.isEmpty())
+        val policy = ConfigDndProtection(enabled = false)
+        val result = a.apply(ConfigApplyPayload(revision = "new", dndProtection = policy))
+        assertEquals(listOf(policy), received)
+        assertEquals(ConfigOutcome.APPLIED, result.outcomes["dndProtection"])
+    }
+
+    @Test fun `DND adapter errors prevent saving a revision`() = runTest {
+        val a = ConfigApplier(fixedToggles(), kiosk, {}, store, setPowerMode = {}, applyDndProtection = {
+            error("install failed")
+        })
+        val result = a.apply(ConfigApplyPayload(revision = "failed", dndProtection = ConfigDndProtection(true)))
+        assertEquals("failed: install failed", result.outcomes["dndProtection"])
+        assertNull(store.load())
+    }
 
     @Test fun `a guard left armed outside kiosk is disarmed by the next apply`() = runTest {
         guard.arm(setOf("com.a"))

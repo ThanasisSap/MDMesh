@@ -17,7 +17,7 @@
 
 export type FieldType =
   | 'text' | 'textarea' | 'password' | 'int' | 'enum'
-  | 'switch' | 'tri' | 'flag' | 'time' | 'color' | 'app';
+  | 'switch' | 'tri' | 'flag' | 'time' | 'color' | 'app' | 'helperApp';
 
 export type FieldGroup =
   | 'Identity' | 'Apps' | 'Kiosk' | 'Kiosk appearance' | 'Network' | 'Restrictions' | 'Enrollment'
@@ -144,6 +144,8 @@ export const CONFIG_FIELDS: FieldDef[] = [
   { key: 'mobileEnrollment', label: 'Enroll over mobile data', type: 'switch', group: 'Network', help: "Read only by the legacy launcher's server QR. The MDMesh enrollment QR ignores it." },
 
   // ── Restrictions ──────────────────────────────────────────────────────────
+  { key: 'dndProtectionEnabled', wire: 'dndProtection', label: 'DND Protection', type: 'switch', group: 'Restrictions', enforced: true, help: 'Enable the DND Helper on devices in this configuration.' },
+  { key: 'dndHelperApplicationId', wire: 'dndProtection', label: 'DND Helper APK', type: 'helperApp', group: 'Restrictions', enforced: true, help: 'Choose the Helper from the application library.' },
   { key: 'disableSafeBoot', wire: 'safeBoot', label: 'Safe Mode', type: 'tri', group: 'Restrictions', enforced: true, segments: ALLOW_BLOCK_INVERTED, help: 'Block prevents rebooting into Safe Mode, which would bypass the kiosk.', more: 'Not managed blocks it on a configuration with kiosk on, and on any device in kiosk (agent 0.3.7 or later); otherwise it is allowed, and agent 0.3.7 lifts a block nothing asks for. Older agents keep a block until this is set to Allow. Allow permits it, even in kiosk.' },
   { key: 'disableFactoryReset', wire: 'factoryReset', label: 'Factory reset', type: 'tri', group: 'Restrictions', enforced: true, segments: ALLOW_BLOCK_INVERTED, help: 'Block prevents a factory reset from Settings. A factory reset sent from the console lifts the block first.', more: 'A device in kiosk (agent 0.6.0 or later) stays blocked until kiosk ends; the result shown for Allow refreshes with the next configuration change. Agents before 0.5.1 wipe without lifting it, and some devices then stop in recovery. Before wiping one of those, set this to Allow and sync.' },
   { key: 'disableScreenshots', wire: 'screenshots', label: 'Screenshots', type: 'tri', group: 'Restrictions', enforced: true, segments: ALLOW_BLOCK_INVERTED, help: 'Block prevents screenshots and screen recording.' },

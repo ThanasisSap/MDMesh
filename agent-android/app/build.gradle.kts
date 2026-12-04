@@ -18,9 +18,9 @@ android {
         minSdk = 24
         targetSdk = 35
         // Release CI overrides these from the git tag (see release/version.sh); the defaults are the
-        // dev/debug values. versionCode must stay monotonic across the scheme switch (115 > 16).
-        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 16
-        versionName = (project.findProperty("versionName") as String?) ?: "0.1.15"
+        // DigiParts default stays above the deployed agent's versionCode; release CI may override it.
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 606
+        versionName = (project.findProperty("versionName") as String?) ?: "0.6.2-digiparts.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

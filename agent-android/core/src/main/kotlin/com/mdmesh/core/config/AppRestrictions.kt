@@ -20,19 +20,19 @@ class AppRestrictions(
 ) {
     private val prefs = context.getSharedPreferences("mdm_app_restrictions", Context.MODE_PRIVATE)
 
-    fun apply(desired: Map<String, String>): Map<String, String> {
+    fun apply(desired: Map<String, String>, additionallyProtected: Set<String> = emptySet(), onlyPackages: Set<String>? = null): Map<String, String> {
         val blocks = prefs.getStringSet("blocks", emptySet()).orEmpty().toSet()
         val hides = prefs.getStringSet("hides", emptySet()).orEmpty().toSet()
         // The earlier experimental journal did not record which restriction it owned. Never guess.
         val legacy = prefs.getStringSet("packages", emptySet()).orEmpty().toSet()
         val results = linkedMapOf<String, String>()
-        for (pkg in (blocks + hides + legacy + desired.keys).sorted()) {
+        for (pkg in (blocks + hides + legacy + desired.keys).filter { onlyPackages == null || it in onlyPackages }.sorted()) {
             val result = runCatching {
                 check(pkg !in legacy) { "legacy journal does not identify the restriction" }
                 val mode = desired[pkg]
                 if (mode != null && mode !in setOf("block", "hide")) ConfigOutcome.UNSUPPORTED
                 else reconcile(
-                    pkg, mode,
+                    pkg, mode, additionallyProtected,
                     prefs.getStringSet("blocks", emptySet()).orEmpty().toMutableSet(),
                     prefs.getStringSet("hides", emptySet()).orEmpty().toMutableSet(),
                 )
@@ -52,11 +52,11 @@ class AppRestrictions(
         }
     }
 
-    private fun reconcile(pkg: String, mode: String?, blocks: MutableSet<String>, hides: MutableSet<String>): String {
+    private fun reconcile(pkg: String, mode: String?, additionallyProtected: Set<String>, blocks: MutableSet<String>, hides: MutableSet<String>): String {
         val dpm = handle.dpm
         val admin = handle.admin
         check(dpm.isDeviceOwnerApp(context.packageName)) { "Device Owner required" }
-        val protected = mode != null && (protectedPackage?.invoke(pkg) ?: protected(pkg))
+        val protected = pkg in additionallyProtected || mode != null && (protectedPackage?.invoke(pkg) ?: protected(pkg))
         val wanted = if (protected) null else mode
         if (pkg in hides && wanted != "hide") {
             dpm.setApplicationHidden(admin, pkg, false)
@@ -70,7 +70,7 @@ class AppRestrictions(
             blocks.remove(pkg)
             save(blocks, hides)
         }
-        if (protected) return ConfigOutcome.failed("protected application; restriction released")
+        if (protected && mode != null) return ConfigOutcome.failed("protected application; restriction released")
         when (wanted) {
             "block" -> {
                 if (pkg !in blocks) {

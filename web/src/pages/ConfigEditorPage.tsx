@@ -436,6 +436,9 @@ function Editor({
   }, [appsSource, appsAttempt]);
 
   const set = useCallback((key: string, value: unknown) => setDraft((d) => {
+    if (key === 'dndHelperApplicationId') {
+      return { ...d, dndHelperApplicationId: value, dndHelperClearSelection: value == null };
+    }
     if (key === 'locationServices') {
       return { ...d, locationServices: value, locationServicesAction: locationServicesAction(value) };
     }
