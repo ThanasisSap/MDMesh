@@ -50,6 +50,17 @@ class AppRestrictionsTest {
         assertEquals("applied", restored.apply(emptyMap())["appRestrictions.$pkg"])
     }
 
+    @Test fun `missing packages are deferred until installed for block and hide`() {
+        for ((pkg, mode) in listOf("com.example.missingblock" to "block", "com.example.missinghide" to "hide")) {
+            assertEquals("deferred: Not installed", restrictions.apply(mapOf(pkg to mode))["appRestrictions.$pkg"])
+            shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+                packageName = pkg
+                applicationInfo = ApplicationInfo().apply { packageName = pkg }
+            })
+            assertEquals("applied", restrictions.apply(mapOf(pkg to mode))["appRestrictions.$pkg"])
+        }
+    }
+
     @Test fun `block can be changed to hide and then released`() {
         val pkg = "com.google.android.youtube"
         shadowOf(context.packageManager).installPackage(PackageInfo().apply {

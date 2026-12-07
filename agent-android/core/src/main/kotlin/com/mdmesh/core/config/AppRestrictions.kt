@@ -3,6 +3,7 @@ package com.mdmesh.core.config
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.provider.Settings
 import android.provider.Telephony
 import android.telecom.TelecomManager
@@ -58,6 +59,20 @@ class AppRestrictions(
         check(dpm.isDeviceOwnerApp(context.packageName)) { "Device Owner required" }
         val protected = pkg in additionallyProtected || mode != null && (protectedPackage?.invoke(pkg) ?: protected(pkg))
         val wanted = if (protected) null else mode
+        // Keep journaled releases and protected packages on the existing fail-safe path.
+        return if (wanted != null && !installed(pkg)) ConfigOutcome.deferred("Not installed")
+        else reconcileInstalled(pkg, mode, wanted, blocks, hides)
+    }
+
+    private fun reconcileInstalled(
+        pkg: String,
+        mode: String?,
+        wanted: String?,
+        blocks: MutableSet<String>,
+        hides: MutableSet<String>,
+    ): String {
+        val dpm = handle.dpm
+        val admin = handle.admin
         if (pkg in hides && wanted != "hide") {
             dpm.setApplicationHidden(admin, pkg, false)
             check(!dpm.isApplicationHidden(admin, pkg)) { "could not unhide" }
@@ -70,7 +85,7 @@ class AppRestrictions(
             blocks.remove(pkg)
             save(blocks, hides)
         }
-        if (protected && mode != null) return ConfigOutcome.failed("protected application; restriction released")
+        if (wanted == null && mode != null) return ConfigOutcome.failed("protected application; restriction released")
         when (wanted) {
             "block" -> {
                 if (pkg !in blocks) {
@@ -92,6 +107,20 @@ class AppRestrictions(
             }
         }
         return ConfigOutcome.APPLIED
+    }
+
+    private fun installed(pkg: String): Boolean = try {
+        @Suppress("DEPRECATION")
+        context.packageManager.getApplicationInfo(pkg, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        try {
+            @Suppress("DEPRECATION")
+            val info = context.packageManager.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES)
+            info.flags and ApplicationInfo.FLAG_INSTALLED != 0
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
     }
 
     private fun protected(pkg: String): Boolean {

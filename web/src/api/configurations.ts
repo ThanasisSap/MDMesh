@@ -36,6 +36,8 @@ export interface ConfigApp {
   name?: string;
   pkg?: string;
   version?: string;
+  url?: string | null;
+  parts?: string | null;
   action?: number;
   showIcon?: boolean;
   remove?: boolean;

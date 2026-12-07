@@ -54,6 +54,13 @@ public class ConfigAppInstallerTest {
         assertNull(ConfigAppInstaller.firstUsableUrl(app("ftp://x/app.apk")));
     }
 
+    @Test
+    public void restrictionOnlyAppNeverQueuesAnInstall() throws Exception {
+        configApp(99, "com.example.restricted", null, null);
+        assertEquals(0, installer.enqueueConfigApps(device));
+        assertTrue(commands.inserted.isEmpty());
+    }
+
     // --- integrity ---------------------------------------------------------------------------------------------
 
     private static final class FakeUnsecureDAO extends UnsecureDAO {

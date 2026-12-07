@@ -80,6 +80,14 @@ async function save() {
 }
 
 describe('assigned apps: search, filter and sort', () => {
+  it('lets a restriction-only app be hidden but does not offer installation', async () => {
+    open([{ id: 1, name: 'Chrome', pkg: 'com.example.restricted', version: 'restriction-only', action: 3 }]);
+    const select = await loaded();
+    fireEvent.click(select);
+    expect(screen.getByRole('option', { name: 'Install' }).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('option', { name: 'Hide' }));
+    expect(selectValue(select)).toBe('4');
+  });
   it('keeps an app permission disclosure inside that app’s table row', async () => {
     const chrome = assigned(TEN.slice(0, 1));
     chrome[0].requestedPermissions = 'android.permission.CAMERA';

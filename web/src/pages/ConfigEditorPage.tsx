@@ -511,9 +511,11 @@ function Editor({
       name: app.name,
       pkg: app.pkg,
       version: app.version,
+      url: app.url,
+      parts: app.parts,
       // Same version the server would default to; lets the main-app picker resolve it.
       usedVersionId: app.latestVersion,
-      action: 1,
+      action: app.version === 'restriction-only' && !app.url && !app.parts ? 3 : 1,
       showIcon: true,
       remove: false,
     }));

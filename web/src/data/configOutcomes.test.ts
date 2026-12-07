@@ -50,6 +50,11 @@ describe('outcomeKeyLabel', () => {
       .toMatchObject({ label: 'org.example.maps: camera', text: 'Not requested by this app', kind: 'unsupported' });
   });
 
+  it('shows a missing restricted app as deferred', () => {
+    expect(classifyOutcome('appRestrictions.com.example.app', 'deferred: Not installed'))
+      .toMatchObject({ text: 'Deferred', reason: 'Not installed', kind: 'deferred' });
+  });
+
   it('distinguishes an old Android release from an agent that lacks Location-services support', () => {
     expect(unsupportedOutcomeReason('policies.locationServices', { androidSdkInt: 28, isDeviceOwner: true }))
       .toBe('Requires Android 11 or later (this device is API 28).');

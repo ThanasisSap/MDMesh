@@ -258,7 +258,7 @@ function ActionCell({ app: a, readOnly, onAction }: { app: ConfigApp } & EditPro
       disabled={readOnly}
       onChange={(e) => onAction(a.id, Number(e.target.value))}
     >
-      <option value={1}>Install</option>
+      <option value={1} disabled={a.version === 'restriction-only' && !a.url && !a.parts}>Install</option>
       <option value={2}>Remove</option>
       <option value={0}>Do not install</option>
       <option value={3}>Block</option>

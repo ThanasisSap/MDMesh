@@ -1,5 +1,10 @@
 # Operations
 
+To block or hide an app that is not in the Library, add it under Apps → Custom APK → Use a link with its display name
+and package name, leaving the APK link empty. Assign it to a configuration and choose Block or Hide. It cannot be
+installed from this entry. On compatible agents a missing package is reported as deferred until it is installed;
+the agent then reapplies the restriction and reports the result at check-in.
+
 <sub>[← README](../README.md) · [Deploy](../DEPLOY.md) · [Upgrading](UPGRADING.md) · **Operations** · [Structure](../STRUCTURE.md) · [Contributing](../CONTRIBUTING.md) · [Releasing](../RELEASING.md)</sub>
 
 ## Configuration reference

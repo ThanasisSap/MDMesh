@@ -322,8 +322,8 @@ export function AppsCustom({
   // row after the upload has already supplied an id. Returns the library id, or undefined.
   async function saveToLibrary(): Promise<number | undefined> {
     if (savedAppId) return savedAppId;
-    if (!pkg.trim() || (!effectiveUrl && !isMultiPart)) {
-      toast.push('err', 'Missing fields', 'A package name and an APK URL (or a bundle) are required to add it to your Library.');
+    if (!pkg.trim() || (!hasInstallable && !name.trim())) {
+      toast.push('err', 'Missing fields', 'Enter a name and package name for an app without an APK.');
       return undefined;
     }
     const checked = isMultiPart ? undefined : checkedSha();
@@ -333,7 +333,7 @@ export function AppsCustom({
       const saved = await saveAndroidApplication({
         name: name.trim() || pkg.trim(),
         pkg: pkg.trim(),
-        url: isMultiPart ? undefined : effectiveUrl,
+        url: isMultiPart ? undefined : effectiveUrl || undefined,
         sha256: checked,
         version: version.trim() || undefined,
         versionCode: vc ? Number(vc) : undefined,
@@ -387,7 +387,7 @@ export function AppsCustom({
 
   const versionText = [version, vc ? `(code ${vc})` : ''].filter(Boolean).join(' ') || '—';
   const saved = !!savedAppId;
-  const addDisabled = uploading || savingToLibrary || saved || !pkg.trim() || !hasInstallable;
+  const addDisabled = uploading || savingToLibrary || saved || !pkg.trim() || (!hasInstallable && (mode !== 'link' || !name.trim()));
   const deployDisabled = uploading || savingToLibrary || !hasSource;
 
   return (
@@ -458,7 +458,7 @@ export function AppsCustom({
                   <Field
                     className="v2-apps-custom__wide"
                     label="Link to the APK"
-                    help="Devices download the file from this address, so it must be reachable from them."
+                    help="Optional for restriction-only apps. For installation, enter an APK address reachable from devices."
                   >
                     <Input
                       type="url"

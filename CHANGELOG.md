@@ -10,6 +10,7 @@ Unreleased.
 ## Unreleased
 
 Fixes
+- Add apps without an APK for Block or Hide; Agent 608 reports missing apps as deferred until installed.
 - Restore the DigiParts enrollment management API after deployment.
 
 Under the hood

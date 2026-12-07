@@ -280,6 +280,7 @@ public class ConfigurationResource {
                     }
                     validateKioskPin(configuration, null);
                     validateDndProtection(configuration, null);
+                    validateRestrictionOnlyInstalls(configuration);
                     imageApplied = canonicalizeBackgroundImage(configuration, null);
                     imageHeld = imageApplied;
                     applyLocationServicesUpdate(configuration, null);
@@ -305,6 +306,7 @@ public class ConfigurationResource {
                     Configuration stored = configurationDAO.getConfigurationById(id);
                     validateDndProtection(configuration, stored);
                     validateKioskPin(configuration, stored);
+                    validateRestrictionOnlyInstalls(configuration);
                     imageApplied = canonicalizeBackgroundImage(configuration, stored);
                     imageHeld = imageApplied;
                     applyLocationServicesUpdate(configuration, stored);
@@ -335,6 +337,28 @@ public class ConfigurationResource {
             // Written (the configuration references the file) or failed: the save no longer holds it.
             if (imageHeld != null) imageHeld.release();
         }
+    }
+
+    private void validateRestrictionOnlyInstalls(Configuration configuration) {
+        if (configuration.getApplications() == null) return;
+        for (Application entry : configuration.getApplications()) {
+            if (entry.getAction() != DesiredConfigBuilder.ACTION_INSTALL || entry.getId() == null) continue;
+            Application app = applicationDAO.getApplicationById(entry.getId());
+            if (app == null) continue;
+            Integer versionId = entry.getUsedVersionId() != null ? entry.getUsedVersionId() : app.getLatestVersion();
+            ApplicationVersion version = versionId == null ? null : applicationDAO.findApplicationVersionById(versionId);
+            if (version != null && isRestrictionOnly(version)) {
+                throw new BadRequestException("An app without an APK cannot be assigned for installation");
+            }
+        }
+    }
+
+    static boolean isRestrictionOnly(ApplicationVersion version) {
+        return "restriction-only".equals(version.getVersion())
+                && (version.getUrl() == null || version.getUrl().trim().isEmpty())
+                && (version.getParts() == null || version.getParts().trim().isEmpty())
+                && (version.getUrlArm64() == null || version.getUrlArm64().trim().isEmpty())
+                && (version.getUrlArmeabi() == null || version.getUrlArmeabi().trim().isEmpty());
     }
 
     /** A legacy client may omit both fields; omission keeps the stored policy and selection. */

@@ -228,6 +228,18 @@ public class ApplicationResource {
                 && InstallIntegrity.hexOnly(application.getSha256()) == null) {
             return Response.ERROR("The APK's SHA-256 must be 64 hex characters");
         }
+        if (application.getId() == null && (application.getUrl() == null || application.getUrl().trim().isEmpty())
+                && (application.getParts() == null || application.getParts().trim().isEmpty())
+                && (application.getFilePath() == null || application.getFilePath().trim().isEmpty())
+                && (application.getUrlArm64() == null || application.getUrlArm64().trim().isEmpty())
+                && (application.getUrlArmeabi() == null || application.getUrlArmeabi().trim().isEmpty())) {
+            if (!validRestrictionOnly(application)) {
+                return Response.ERROR("A name and valid package name are required for an app without an APK");
+            }
+            application.setName(application.getName().trim());
+            application.setPkg(application.getPkg().trim());
+            application.setVersion("restriction-only");
+        }
         try {
             if (application.getId() == null) {
                 final int appId = this.applicationDAO.insertApplication(application);
@@ -268,6 +280,11 @@ public class ApplicationResource {
             logger.error("Failed to create or update application", e);
             return Response.INTERNAL_ERROR();
         }
+    }
+
+    static boolean validRestrictionOnly(Application app) {
+        return app.getName() != null && !app.getName().trim().isEmpty() && app.getPkg() != null
+                && app.getPkg().trim().matches("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+");
     }
 
     // =================================================================================================================

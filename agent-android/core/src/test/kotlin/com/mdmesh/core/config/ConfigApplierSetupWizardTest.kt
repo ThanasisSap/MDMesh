@@ -2,6 +2,9 @@ package com.mdmesh.core.config
 
 import android.content.ComponentName
 import android.content.Context
+import android.app.admin.DevicePolicyManager
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
@@ -26,6 +29,7 @@ import com.mdmesh.core.testing.fixedToggles
 import com.mdmesh.kiosk.KioskResult
 import com.mdmesh.policy.PolicyOutcome
 import com.mdmesh.policy.TogglePolicy
+import com.mdmesh.policy.wifi.DpmHandle
 import com.mdmesh.proto.ConfigApplyPayload
 import com.mdmesh.proto.ConfigOutcome
 import com.mdmesh.proto.KioskApplyPayload
@@ -39,6 +43,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.Shadows.shadowOf
 
 /** A configuration's kiosk and the setup wizard ([UserSetup]), with the agent's real [AndroidUserSetup]. */
 @RunWith(RobolectricTestRunner::class)
@@ -80,6 +85,25 @@ class ConfigApplierSetupWizardTest {
     }
 
     private fun applier() = appliers().first
+
+    @Test fun `reapply reports an installed restriction as applied`() = runTest {
+        val dpm = context.getSystemService(DevicePolicyManager::class.java)
+        val admin = ComponentName(context, "AdminReceiver")
+        shadowOf(dpm).setDeviceOwner(admin)
+        context.getSharedPreferences("mdm_app_restrictions", 0).edit().clear().commit()
+        val pkg = "com.example.reapplytest"
+        val reports = mutableListOf<com.mdmesh.proto.ConfigApplyResult>()
+        val a = ConfigApplier(fixedToggles(), appliers().second, {}, config, setPowerMode = {},
+            appRestrictions = AppRestrictions(context, DpmHandle(dpm, admin)), onResult = { reports.add(it) })
+        val doc = ConfigApplyPayload(revision = "apps", appRestrictions = mapOf(pkg to "block"))
+        assertEquals("deferred: Not installed", a.apply(doc).outcomes["appRestrictions.$pkg"])
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = pkg
+            applicationInfo = ApplicationInfo().apply { packageName = pkg }
+        })
+        assertEquals("applied", a.reapplyPersisted()?.outcomes?.get("appRestrictions.$pkg"))
+        assertEquals("applied", reports.last().outcomes["appRestrictions.$pkg"])
+    }
 
     @Before
     fun setUp() {
