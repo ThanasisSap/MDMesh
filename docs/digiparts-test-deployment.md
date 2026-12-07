@@ -36,6 +36,7 @@ The server provides `/files/digiparts-agent.apk`. Allow that exact path through 
 
 Only a deployment administrator can use these endpoints. Approval stores a separate copy in PostgreSQL; later library
 edits or deletion do not change it. Include the database in backups and account for the storage used by retained APKs.
+After updating the server, a deployment administrator can check the management API by listing the approved copies.
 The download is not cached, and respects the server's public IP and secure-enrollment checks. If no version has been
 approved, the endpoint redirects to `DIGIPARTS_APK_URL` when it is a valid HTTPS URL; without one it returns 404.
 The DigiParts console's QR codes use the stable path. Existing QR codes retain the URL they were created with.

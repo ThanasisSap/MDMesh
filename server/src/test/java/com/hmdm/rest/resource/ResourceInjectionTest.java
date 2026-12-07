@@ -4,6 +4,10 @@ import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.name.Names;
+import com.google.inject.Key;
+import com.google.inject.Binding;
+import com.google.inject.spi.Elements;
+import com.hmdm.guice.module.PrivateRestModule;
 import com.hmdm.notification.PushService;
 import com.hmdm.persistence.AgentCommandDAO;
 import com.hmdm.persistence.AgentEnrollmentDAO;
@@ -19,6 +23,7 @@ import com.hmdm.persistence.UserDAO;
 import com.hmdm.rest.resource.support.AppReconciler;
 import com.hmdm.rest.resource.support.ConfigAppInstaller;
 import com.hmdm.rest.resource.support.ConfigReconciler;
+import com.hmdm.rest.resource.support.DigiPartsEnrollment;
 import com.hmdm.rest.resource.support.ExtensionPoints;
 import com.hmdm.rest.resource.support.InstallHashes;
 import com.hmdm.rest.resource.support.KioskLockoutAlert;
@@ -39,6 +44,7 @@ import java.lang.reflect.Field;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 /**
  * In the server Jersey builds the resources through HK2, which resolves their dependencies from Guice through the
@@ -53,6 +59,7 @@ public class ResourceInjectionTest {
     private static final IconDAO ICONS = new IconDAO(null);
     /** AgentResource's enrollment DAO (#188): one instance, so the test can tell Guice's from any other. */
     private static final AgentEnrollmentDAO ENROLLMENTS = new AgentEnrollmentDAO(null, null, null, null);
+    private static final DigiPartsEnrollment DIGIPARTS = new DigiPartsEnrollment(null, null, null, "/tmp", "https://mdm.example");
     /** The injector of the last build(), to compare with what Guice itself provides. */
     private static Injector lastInjector;
 
@@ -90,6 +97,7 @@ public class ResourceInjectionTest {
                 bind(InstallHashes.class).toInstance(new InstallHashes(null, null));
                 bind(KioskLockoutAlert.class).toInstance(new KioskLockoutAlert(null, null, "https://mdm.example"));
                 bind(AgentEnrollmentDAO.class).toInstance(ENROLLMENTS);
+                bind(DigiPartsEnrollment.class).toInstance(DIGIPARTS);
             }
         });
         // As HMDMApplication does on container startup.
@@ -132,6 +140,15 @@ public class ResourceInjectionTest {
         assertNotNull(enrollments);
         assertSame(lastInjector.getInstance(AgentEnrollmentDAO.class), enrollments);
         assertSame(ENROLLMENTS, enrollments);
+    }
+
+    @Test
+    public void digiPartsResourceGetsItsGuiceDependencies() throws Exception {
+        Object r = build(DigiPartsEnrollmentResource.class);
+        assertSame(DIGIPARTS, field(r, "enrollment"));
+        assertSame(lastInjector.getInstance(UnsecureDAO.class), field(r, "users"));
+        assertTrue(Elements.getElements(new PrivateRestModule()).stream()
+                .anyMatch(e -> e instanceof Binding && ((Binding<?>) e).getKey().equals(Key.get(DigiPartsEnrollmentResource.class))));
     }
 
     @Test

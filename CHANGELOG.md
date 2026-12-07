@@ -9,6 +9,9 @@ Unreleased.
 
 ## Unreleased
 
+Fixes
+- Restore the DigiParts enrollment management API after deployment.
+
 Under the hood
 - Let DigiParts deployment administrators manage verified enrollment agent versions from the Enrollment screen.
 - Add a deployment-admin API for verified DigiParts enrollment APKs, a stable download path and rollback copies.
