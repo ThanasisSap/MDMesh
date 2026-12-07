@@ -10,6 +10,9 @@ import { wifiProblem } from './checks';
 
 const env = import.meta.env as Record<string, string | undefined>;
 
+/** DigiParts uses its own signing key and enrollment endpoint, separate from the release supervisor. */
+export const DIGIPARTS_ENROLLMENT = env.VITE_AGENT_CHECKSUM === '2DMef4peWI6_Ay2FJpouph-3rFlBSO21mluk5UKjiTw';
+
 const AGENT_PACKAGE = env.VITE_AGENT_PACKAGE || 'com.mdmesh.agent.debug';
 const ADMIN_COMPONENT = `${AGENT_PACKAGE}/com.mdmesh.agent.admin.AdminReceiver`;
 const SIGNATURE_CHECKSUM = env.VITE_AGENT_CHECKSUM || 'YMEWhg_-ydciRFgtdOZbQ-W_aPPz7orHKuqfn13Ujaw';

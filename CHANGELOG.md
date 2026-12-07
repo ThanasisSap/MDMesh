@@ -10,6 +10,8 @@ Unreleased.
 ## Unreleased
 
 Under the hood
+- Let DigiParts deployment administrators manage verified enrollment agent versions from the Enrollment screen.
+- Add a deployment-admin API for verified DigiParts enrollment APKs, a stable download path and rollback copies.
 - Add an experimental DND Helper notification listener to evaluate Android's DND access auto-approval.
 - Show current verified permission and DND access outcomes after app installation and access changes.
 - Protect DND access with the app-control restriction while preserving kiosk and pre-existing restrictions; refresh permission results after app installation.

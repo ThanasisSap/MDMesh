@@ -8,7 +8,8 @@ import { useNow } from '../data/useNow';
 import { Link } from 'react-router';
 import { ARRIVAL_LABEL, arrivalNews, ARRIVALS_WATCH_MS, useArrivals, type Arrival } from '../enroll/arrivals';
 import { addressProblem, wifiProblem } from '../enroll/checks';
-import { agentApkUrl, buildProvisioningPayload, serverBaseUrl, type WifiSecurity } from '../enroll/provisioning';
+import { agentApkUrl, buildProvisioningPayload, DIGIPARTS_ENROLLMENT, serverBaseUrl, type WifiSecurity } from '../enroll/provisioning';
+import { DigiPartsEnrollmentCard } from './DigiPartsEnrollmentCard';
 import {
   Button,
   Callout,
@@ -288,7 +289,7 @@ export function EnrollPage() {
 
   // The mirrored agent's version, for the footer. Only meaningful when the code points at the release mirror.
   useEffect(() => {
-    if (!RELEASE_BUILD) return;
+    if (!RELEASE_BUILD || DIGIPARTS_ENROLLMENT) return;
     let cancelled = false;
     void getUpdateStatus().then((s) => {
       if (!cancelled) setUpdate(s);
@@ -482,9 +483,9 @@ export function EnrollPage() {
     { key: 'expires', label: 'Expires', value: expiresValue },
   ];
 
-  const agentVersion = RELEASE_BUILD && update?.apk?.available ? update.apk.version : null;
+  const agentVersion = !DIGIPARTS_ENROLLMENT && RELEASE_BUILD && update?.apk?.available ? update.apk.version : null;
   // No agent to download: a QR code would fail on the device, so the page says why instead of showing one.
-  const noAgent = RELEASE_BUILD && agentUnavailable(update);
+  const noAgent = !DIGIPARTS_ENROLLMENT && RELEASE_BUILD && agentUnavailable(update);
 
   const configHelp = configsFailed ? (
     <>
@@ -857,6 +858,7 @@ export function EnrollPage() {
       <Grid className="v2-enroll">
         {/* QR first on phones: the person is usually holding the device to scan. */}
         {mobile ? setupCells.reverse() : setupCells}
+        {DIGIPARTS_ENROLLMENT ? <GridCell span={12}><DigiPartsEnrollmentCard /></GridCell> : null}
         {showArrivals ? <GridCell span={6}>{arrivalsCard}</GridCell> : null}
         <GridCell span={showArrivals ? 6 : 12}>{codesCard}</GridCell>
       </Grid>

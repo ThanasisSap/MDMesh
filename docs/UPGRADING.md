@@ -10,6 +10,11 @@
 
 Before you update, read the [version notes](#version-notes) for each release you are moving past.
 
+DigiParts deployments can approve a locally hosted agent library version through the deployment-admin API and serve
+it at `/files/digiparts-agent.apk`; see [the DigiParts deployment guide](digiparts-test-deployment.md). Allow this exact
+path through any external proxy before using it. Existing QR codes and `DIGIPARTS_APK_URL` continue to work. Approved
+APK copies are stored in PostgreSQL and included in database backups, which will therefore grow with each version.
+
 When upgrading DigiParts devices to Agent 607, DND Protection also blocks app management in Android Settings for
 the device user. This affects other apps as well as the DND Helper. Turning DND Protection off releases the
 restriction unless kiosk or a pre-existing restriction still needs it. Notification Policy Access must still be

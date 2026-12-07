@@ -3347,4 +3347,19 @@
         <rollback>ALTER TABLE configurations DROP COLUMN dndHelperApplicationId;
             ALTER TABLE configurations DROP COLUMN dndProtectionEnabled;</rollback>
     </changeSet>
+    <changeSet id="26.12.07-digiparts-enrollment-apks" author="mdmesh" context="common">
+        <comment>Immutable approved enrollment APK copies and the deployment-wide active selection.</comment>
+        <sql><![CDATA[
+            CREATE TABLE digipartsEnrollmentApk (
+                id SERIAL PRIMARY KEY, sha256 VARCHAR(64) NOT NULL UNIQUE,
+                versionName TEXT NOT NULL, versionCode INTEGER NOT NULL UNIQUE CHECK (versionCode > 0),
+                apk BYTEA NOT NULL, createdAt BIGINT NOT NULL
+            );
+            CREATE TABLE digipartsEnrollmentActive (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                apkId INTEGER NOT NULL REFERENCES digipartsEnrollmentApk(id)
+            );
+        ]]></sql>
+        <rollback>DROP TABLE digipartsEnrollmentActive; DROP TABLE digipartsEnrollmentApk;</rollback>
+    </changeSet>
 </databaseChangeLog>

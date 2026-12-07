@@ -1,5 +1,5 @@
 # Test override: combine with docker-compose.yml and build from the DigiParts working tree.
-# DIGIPARTS_APK_URL must be an HTTPS URL serving the separately hosted signed test APK.
+# DIGIPARTS_APK_URL is the HTTPS fallback until a library APK has been approved.
 services:
   server:
     image: mdmesh-digiparts-server:0.6.2-test1
@@ -7,6 +7,8 @@ services:
     build:
       context: .
       dockerfile: docker/server.Dockerfile
+    environment:
+      DIGIPARTS_APK_URL: ${DIGIPARTS_APK_URL:-}
 
   caddy:
     image: mdmesh-digiparts-web:0.6.2-test1
@@ -17,7 +19,7 @@ services:
       args:
         VITE_AGENT_PACKAGE: com.mdmesh.agent
         VITE_AGENT_CHECKSUM: 2DMef4peWI6_Ay2FJpouph-3rFlBSO21mluk5UKjiTw
-        VITE_AGENT_APK_URL: ${DIGIPARTS_APK_URL:?set DIGIPARTS_APK_URL to the HTTPS test APK URL}
+        VITE_AGENT_APK_URL: /files/digiparts-agent.apk
         VITE_DEVICE_BASE_URL: ${DIGIPARTS_DEVICE_BASE_URL:?set DIGIPARTS_DEVICE_BASE_URL to the HTTPS test server origin}
         VITE_APP_VERSION: 0.6.2-digiparts.1
     networks:
