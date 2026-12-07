@@ -50,9 +50,11 @@ describe('outcomeKeyLabel', () => {
       .toMatchObject({ label: 'org.example.maps: camera', text: 'Not requested by this app', kind: 'unsupported' });
   });
 
-  it('shows a missing restricted app as deferred', () => {
+  it('shows a missing restricted app as protected', () => {
     expect(classifyOutcome('appRestrictions.com.example.app', 'deferred: Not installed'))
-      .toMatchObject({ text: 'Deferred', reason: 'Not installed', kind: 'deferred' });
+      .toMatchObject({ text: 'Protected – Not installed', kind: 'protected' });
+    expect(classifyOutcome('appRestrictions.com.example.app', 'deferred: access_required').kind).toBe('deferred');
+    expect(classifyOutcome('appPermissions.com.example.app', 'deferred: Not installed').kind).toBe('deferred');
   });
 
   it('distinguishes an old Android release from an agent that lacks Location-services support', () => {

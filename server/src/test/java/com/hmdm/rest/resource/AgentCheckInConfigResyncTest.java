@@ -445,6 +445,17 @@ public class AgentCheckInConfigResyncTest {
     }
 
     @Test
+    public void force_sync_queues_even_when_the_revision_is_current_and_coalesces() throws Exception {
+        assertEquals(1, checkIn("0.5.0", null).size());
+        checkIn("0.5.0", revision);
+        assertEquals(ConfigReconciler.Retry.IN_SYNC, retry());
+        assertEquals(ConfigReconciler.Retry.QUEUED, reconciler.forceNow(unsecureDAO.device, System.currentTimeMillis()));
+        assertEquals(ConfigReconciler.Retry.ALREADY_QUEUED,
+                reconciler.forceNow(unsecureDAO.device, System.currentTimeMillis()));
+        assertEquals(1, checkIn("0.5.0", revision).size());
+    }
+
+    @Test
     public void retry_apply_sends_the_configuration_at_once_after_a_failure() throws Exception {
         applyFails();
         assertEquals("automatic: the hour's backoff", 0, checkIn("0.5.0", null).size());

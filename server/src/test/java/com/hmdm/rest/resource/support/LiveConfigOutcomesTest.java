@@ -13,4 +13,20 @@ public class LiveConfigOutcomesTest {
         assertNull(LiveConfigOutcomes.read("{\"configOutcomes\":{\"revision\":\"r1\",\"outcomes\":{\"x\":true}}}", "r1"));
         assertNull(LiveConfigOutcomes.read("{", "r1"));
     }
+
+    @Test public void onlyMissingAppRestrictionsAreNotWarnings() {
+        String protectedOnly = "{\"outcomes\":{\"appRestrictions.com.example.app\":\"deferred: Not installed\"}}";
+        assertFalse(LiveConfigOutcomes.hasDeferred(LiveConfigOutcomes.readDetail(protectedOnly)));
+        String mixed = "{\"outcomes\":{\"appRestrictions.com.example.app\":\"deferred: Not installed\","
+                + "\"dndProtection\":\"deferred: access_required\"}}";
+        assertTrue(LiveConfigOutcomes.hasDeferred(LiveConfigOutcomes.readDetail(mixed)));
+        assertTrue(LiveConfigOutcomes.hasDeferred(LiveConfigOutcomes.readDetail(
+                "{\"outcomes\":{\"appPermissions.com.example.app\":\"deferred: Not installed\"}}")));
+        assertTrue(LiveConfigOutcomes.hasDeferred(LiveConfigOutcomes.readDetail(
+                "{\"outcomes\":{\"appRestrictions.com.example.app\":\"deferred: access_required\"}}")));
+        assertTrue(LiveConfigOutcomes.hasFailed(LiveConfigOutcomes.readDetail(
+                "{\"outcomes\":{\"appRestrictions.com.example.app\":\"failed: denied\"}}")));
+        assertNull(LiveConfigOutcomes.readDetail("{\"outcomes\":{\"x\":true}}"));
+        assertNull(LiveConfigOutcomes.readDetail("{"));
+    }
 }

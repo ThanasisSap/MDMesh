@@ -576,9 +576,16 @@ public class AgentAdminResource {
             } else if (row.getAppliedConfigRevision().equals(current)) {
                 s.setInSync(s.getInSync() + 1);
                 com.fasterxml.jackson.databind.JsonNode live = com.hmdm.rest.resource.support.LiveConfigOutcomes.read(row.getTelemetry(), current);
-                boolean deferred = live == null ? row.isLastApplyDeferred() :
-                    com.hmdm.rest.resource.support.LiveConfigOutcomes.hasDeferred(live);
+                com.fasterxml.jackson.databind.JsonNode detail = live == null
+                    ? com.hmdm.rest.resource.support.LiveConfigOutcomes.readDetail(row.getLastApplyDetail()) : null;
+                boolean deferred = live != null ? com.hmdm.rest.resource.support.LiveConfigOutcomes.hasDeferred(live)
+                    : detail != null ? com.hmdm.rest.resource.support.LiveConfigOutcomes.hasDeferred(detail)
+                    : row.isLastApplyDeferred();
                 if (deferred) s.setDeferred(s.getDeferred() + 1);
+                com.fasterxml.jackson.databind.JsonNode outcomes = live != null ? live : detail;
+                if (outcomes != null && com.hmdm.rest.resource.support.LiveConfigOutcomes.hasFailed(outcomes)) {
+                    s.setFailed(s.getFailed() + 1);
+                }
             } else {
                 s.setOutOfSync(s.getOutOfSync() + 1);
             }
@@ -755,8 +762,12 @@ public class AgentAdminResource {
         if (device == null) {
             return Response.ERROR("error.agent.device.unknown");
         }
-        if (!deviceDAO.isAccessibleToUser(device)) {
-            return Response.PERMISSION_DENIED();
+        Response refused = queueRefusal(device);
+        if (refused != null) return refused;
+        try {
+            configReconciler.forceNow(device, System.currentTimeMillis());
+        } catch (DeviceGoneException e) {
+            return deviceGone(deviceId, "force sync");
         }
         // The wake is dropped without a live socket: say so, so the console doesn't report a sync that can't happen.
         boolean connected = wakeHub.isOnline(deviceId);

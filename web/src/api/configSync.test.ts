@@ -10,6 +10,24 @@ import {
 } from './configSync';
 
 describe('live configuration outcomes', () => {
+  it('treats a missing restricted app as in sync without masking other problems', () => {
+    const status: ConfigStatus = { configurationId: 1, currentRevision: 'a', appliedRevision: 'a',
+      inSync: true, supported: true, liveOutcomes: { revision: 'a', outcomes: {
+        'appRestrictions.com.example.app': 'deferred: Not installed',
+      } } };
+    expect(summarizeStatus(status)).toEqual({ tone: 'ok', label: 'In sync' });
+    status.liveOutcomes!.outcomes.dndProtection = 'deferred: access_required';
+    expect(summarizeStatus(status).label).toBe('In sync (some settings deferred)');
+    status.liveOutcomes!.outcomes['policies.camera'] = 'failed: denied';
+    expect(summarizeStatus(status).label).toBe('Apply failed');
+    delete status.liveOutcomes!.outcomes.dndProtection;
+    expect(summarizeStatus(status).label).toBe('Apply failed');
+    status.liveOutcomes = null;
+    status.lastCommand = { id: 1, status: 'done', detail: JSON.stringify({ outcomes: {
+      'appRestrictions.com.example.app': 'deferred: Not installed',
+    } }) };
+    expect(summarizeStatus(status).label).toBe('In sync');
+  });
   it('uses the live snapshot only for the assigned revision', () => {
     const status: ConfigStatus = { configurationId: 1, currentRevision: 'a', appliedRevision: 'a', inSync: true,
       supported: true, lastCommand: { id: 1, status: 'done', detail: '{"revision":"a","outcomes":{"dndProtection":"deferred: access_required"}}' },

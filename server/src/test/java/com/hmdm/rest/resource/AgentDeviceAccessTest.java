@@ -79,6 +79,8 @@ public class AgentDeviceAccessTest {
     private int configurationReads;
     private final Set<String> wiped = new HashSet<>();
     private String appliedRevision = "rev";
+    private String syncTelemetry;
+    private String syncDetail;
     private int revisionReads;
     private final List<String> enrolledQuery = new ArrayList<>();
 
@@ -158,6 +160,8 @@ public class AgentDeviceAccessTest {
                     r.setCapabilitiesJson("{\"device\":[\"configApply\"]}");
                     r.setAppliedConfigRevision(appliedRevision);
                     r.setLastApplyDeferred(true);
+                    r.setLastApplyDetail(syncDetail);
+                    r.setTelemetry(syncTelemetry);
                     r.setWiped(wiped.contains(n));
                     rows.add(r);
                 }
@@ -614,6 +618,29 @@ public class AgentDeviceAccessTest {
         ConfigSyncSummary s = ((List<ConfigSyncSummary>) resource.getSyncSummary().getData()).get(0);
         assertEquals(1, s.getInSync());
         assertEquals("in sync, but the latest config.apply deferred something", 1, s.getDeferred());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void syncSummaryExcludesOnlyMissingRestrictionsInLiveAndFallbackResults() {
+        String outcomes = "{\"appRestrictions.com.example.app\":\"deferred: Not installed\"}";
+        syncTelemetry = "{\"configOutcomes\":{\"revision\":\"rev\",\"outcomes\":" + outcomes + "}}";
+        ConfigSyncSummary s = ((List<ConfigSyncSummary>) resource.getSyncSummary().getData()).get(0);
+        assertEquals(0, s.getDeferred());
+        syncTelemetry = null;
+        syncDetail = "{\"revision\":\"rev\",\"outcomes\":" + outcomes + "}";
+        s = ((List<ConfigSyncSummary>) resource.getSyncSummary().getData()).get(0);
+        assertEquals(0, s.getDeferred());
+        syncDetail = "{\"outcomes\":{\"appRestrictions.com.example.app\":\"deferred: Not installed\","
+                + "\"dndProtection\":\"deferred: access_required\",\"policies.camera\":\"failed: denied\"}}";
+        s = ((List<ConfigSyncSummary>) resource.getSyncSummary().getData()).get(0);
+        assertEquals(1, s.getDeferred());
+        assertEquals(1, s.getFailed());
+        syncDetail = "{\"outcomes\":{\"appRestrictions.com.example.app\":\"deferred: Not installed\","
+                + "\"policies.camera\":\"failed: denied\"}}";
+        s = ((List<ConfigSyncSummary>) resource.getSyncSummary().getData()).get(0);
+        assertEquals(0, s.getDeferred());
+        assertEquals(1, s.getFailed());
     }
 
     @Test

@@ -547,6 +547,7 @@ function ByConfiguration({
       if (s.unsupported) parts.push(`${s.unsupported} agent too old`);
       if (s.neverSeen) parts.push(`${s.neverSeen} not reported`);
       if (s.deferred) parts.push(`${s.deferred} deferred settings`);
+      if (s.failed) parts.push(`${s.failed} failed settings`);
       return {
         key: String(id),
         name,
@@ -558,7 +559,7 @@ function ByConfiguration({
           { value: s.neverSeen, tone: 'pending' },
         ],
         note: parts.join(' · '),
-        tone: s.outOfSync || s.unsupported || s.deferred ? 'warn' : s.inSync === s.total ? 'ok' : 'muted',
+        tone: s.outOfSync || s.unsupported || s.deferred || s.failed ? 'warn' : s.inSync === s.total ? 'ok' : 'muted',
       };
     });
     out.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));

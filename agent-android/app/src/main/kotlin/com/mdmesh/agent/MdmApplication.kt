@@ -8,6 +8,7 @@ import com.mdmesh.agent.service.WakeKeepAlive
 import com.mdmesh.core.di.AgentScope
 import com.mdmesh.core.kiosk.AndroidUserSetup
 import com.mdmesh.core.sync.CheckInWorker
+import com.mdmesh.core.sync.ConfigReapplyWorker
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -33,6 +34,8 @@ class MdmApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         CheckInWorker.schedule(this)   // periodic reconcile (WorkManager floor)
+        ConfigReapplyWorker.scheduleNow(this)
+        ConfigReapplyWorker.schedulePeriodic(this)
         CheckInWorker.scheduleOnProcessStart(this) // prompt check-in on every cold start (install, reboot, kill)
         WakeKeepAlive.schedule(this)   // doze-proof reconcile heartbeat
         // A kiosk still waiting for the setup wizard (a killed process, a reboot): off the main thread.

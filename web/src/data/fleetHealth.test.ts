@@ -43,6 +43,12 @@ describe('isCleanSummary', () => {
     expect(isCleanSummary(row({ wiped: 1 }))).toBe(false);
     expect(isCleanSummary(row({ total: 1, inSync: 1, wiped: 1 }))).toBe(true);
   });
+
+  it('still probes devices with failed or other deferred outcomes', () => {
+    expect(isCleanSummary(row({ total: 1, inSync: 1, deferred: 0, failed: 0 }))).toBe(true);
+    expect(isCleanSummary(row({ total: 1, inSync: 1, failed: 1 }))).toBe(false);
+    expect(isCleanSummary(row({ total: 1, inSync: 1, deferred: 1 }))).toBe(false);
+  });
 });
 
 describe('suspectDevices', () => {

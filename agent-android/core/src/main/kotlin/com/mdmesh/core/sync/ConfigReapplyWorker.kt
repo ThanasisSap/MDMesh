@@ -5,11 +5,14 @@ import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.mdmesh.core.config.ConfigApplier
+import com.mdmesh.core.config.ConfigResultStore
 import com.mdmesh.core.kiosk.KioskApplier
 import com.mdmesh.core.store.AgentDataStores
 import com.mdmesh.core.telemetry.EventSink
@@ -20,6 +23,7 @@ import com.mdmesh.proto.EventType
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
+import java.util.concurrent.TimeUnit
 
 /**
  * Re-asserts the newest delivered desired-state document with no network: after boot / self-update BEFORE the first
@@ -30,6 +34,7 @@ import kotlinx.coroutines.CancellationException
  * [KioskApplier] serializes that with kiosk enter/exit, so a concurrent config.apply or kiosk.enter keeps its lock.
  */
 @HiltWorker
+@Suppress("LongParameterList")
 class ConfigReapplyWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
@@ -37,8 +42,21 @@ class ConfigReapplyWorker @AssistedInject constructor(
     private val kiosk: KioskApplier,
     private val stores: AgentDataStores,
     private val events: EventSink,
+    private val results: ConfigResultStore,
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
+        val pkg = inputData.getString(PACKAGE)
+        val periodic = inputData.getBoolean(PERIODIC, false)
+        val before = results.read()
+        if (pkg != null || periodic) {
+            val failures = ReapplySteps(events).run("config re-apply" to suspend {
+                val result = if (pkg != null) applier.applyAfterInstall(pkg) else applier.reapplyAppRestrictions()
+                result?.let(ReapplySteps::failedOutcomes)
+            })
+            if (failures.isNotEmpty()) Log.w(TAG, "re-apply failed: $failures")
+            reportChange(before)
+            return Result.success()
+        }
         val failures = ReapplySteps(events).run(
             "storage check" to suspend {
                 stores.check().takeIf { it.isNotEmpty() }?.joinToString()
@@ -53,13 +71,18 @@ class ConfigReapplyWorker @AssistedInject constructor(
             "kiosk return" to suspend { kiosk.returnToKiosk(); null },
             "stale volume lock" to suspend { kiosk.releaseStaleVolumeLock(); null },
             "config re-apply" to suspend { applier.reapplyPersisted()?.let(ReapplySteps::failedOutcomes) },
-            "installed app permissions" to suspend {
-                inputData.getString(PACKAGE)?.let { applier.applyAfterInstall(it)?.let(ReapplySteps::failedOutcomes) }
-            },
         )
         if (failures.isNotEmpty()) Log.w(TAG, "re-apply failed in part: $failures")
-        if (inputData.getString(PACKAGE) != null) CheckInWorker.scheduleAfterCurrent(applicationContext)
+        reportChange(before)
         return Result.success() // never retry-storm: the next check-in reconciles anyway
+    }
+
+    private fun reportChange(before: ConfigApplyResult?) {
+        val after = results.read()
+        if (after != null && after != before) {
+            Log.i(TAG, "Configuration outcomes changed; scheduling check-in")
+            CheckInWorker.scheduleAfterCurrentOnce(applicationContext)
+        }
     }
 
     companion object {
@@ -67,6 +90,17 @@ class ConfigReapplyWorker @AssistedInject constructor(
         internal const val UNIQUE_NAME = "config-reapply"
         internal const val AFTER_HOLD_NAME = "config-reapply-after-hold"
         private const val PACKAGE = "installedPackage"
+        private const val PERIODIC = "periodic"
+        private const val PERIODIC_MINUTES = 15L
+
+        /** Offline safety net; Android may defer periodic work during idle or battery restrictions. */
+        fun schedulePeriodic(context: Context) {
+            val work = PeriodicWorkRequestBuilder<ConfigReapplyWorker>(PERIODIC_MINUTES, TimeUnit.MINUTES)
+                .setInputData(workDataOf(PERIODIC to true)).build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                "config-reapply-periodic", ExistingPeriodicWorkPolicy.KEEP, work,
+            )
+        }
 
         /** A re-apply unless one is waiting or running: for boot and self-update, which a running one already sees. */
         fun scheduleNow(context: Context) = enqueue(context, UNIQUE_NAME, ExistingWorkPolicy.KEEP)

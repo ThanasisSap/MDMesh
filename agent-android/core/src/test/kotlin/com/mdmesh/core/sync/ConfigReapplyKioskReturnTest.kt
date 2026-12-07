@@ -62,7 +62,8 @@ class ConfigReapplyKioskReturnTest {
         val worker = TestListenableWorkerBuilder<ConfigReapplyWorker>(context)
             .setWorkerFactory(object : WorkerFactory() {
                 override fun createWorker(appContext: Context, workerClassName: String, params: WorkerParameters) =
-                    ConfigReapplyWorker(appContext, params, applier, kiosk, stores, events)
+                    ConfigReapplyWorker(appContext, params, applier, kiosk, stores, events,
+                        com.mdmesh.core.config.ConfigResultStore(appContext))
             })
             .build()
         assertEquals(ListenableWorker.Result.success(), runBlocking { worker.doWork() })

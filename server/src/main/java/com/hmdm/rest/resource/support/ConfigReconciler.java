@@ -300,6 +300,15 @@ public class ConfigReconciler {
      * not: the device may be applying it now.
      */
     public Retry retryNow(Device device, long now) {
+        return retryNow(device, now, false);
+    }
+
+    /** A manual sync also reapplies an already current configuration. */
+    public Retry forceNow(Device device, long now) {
+        return retryNow(device, now, true);
+    }
+
+    private Retry retryNow(Device device, long now, boolean force) {
         String number = device.getNumber();
         Set<String> tokens = AgentCapabilityTokens.flatten(commandDAO.getDeviceCapabilities(number));
         if (!AgentCapabilityTokens.isAllowed(DesiredConfigBuilder.CAPABILITY, tokens)) return Retry.UNSUPPORTED;
@@ -311,7 +320,7 @@ public class ConfigReconciler {
         boolean agentChanged = state != null
                 && ConfigReconcileDecision.agentChanged(agentVersion, state.getConfigAgentVersion());
         boolean open = commandDAO.hasOpenOfType(number, DesiredConfigBuilder.COMMAND_TYPE);
-        if (ConfigReconcileDecision.decideRetry(tokens, doc.getRevision(), applied, open, agentChanged)
+        if (open || !force && ConfigReconcileDecision.decideRetry(tokens, doc.getRevision(), applied, open, agentChanged)
                 != ConfigReconcileDecision.Action.ENQUEUE) {
             return open ? Retry.ALREADY_QUEUED : Retry.IN_SYNC;
         }

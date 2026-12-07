@@ -207,17 +207,6 @@
             android:name=".service.KeepAliveReceiver"
             android:exported="false" />
 
-        <!-- App install/uninstall telemetry events. -->
-        <receiver
-            android:name=".service.PackageEventReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.PACKAGE_ADDED" />
-                <action android:name="android.intent.action.PACKAGE_REMOVED" />
-                <data android:scheme="package" />
-            </intent-filter>
-        </receiver>
-
         <!-- WorkManager is initialized on-demand via Hilt (MdmApplication is a
              Configuration.Provider), so disable the default auto-initializer. -->
         <provider

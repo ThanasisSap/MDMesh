@@ -184,7 +184,7 @@ export function shortRevision(r?: string | null): string {
 export function configNeedsPanel(s: ConfigStatus | null, outcomes: Outcome[]): boolean {
   if (!s || s.configurationId == null) return false;
   if (!s.supported || !s.inSync) return true;
-  return outcomes.some((o) => o.kind !== 'applied');
+  return outcomes.some((o) => o.kind !== 'applied' && o.kind !== 'protected');
 }
 
 /** Command status → status pill (Done / Failed / Expired). */

@@ -64,13 +64,14 @@ type PanelTone = 'alert' | 'warn' | 'idle' | 'ok';
 
 const OUTCOME_TONE: Record<Outcome['kind'], 'ok' | 'alert' | 'idle' | 'warn'> = {
   applied: 'ok',
+  protected: 'ok',
   failed: 'alert',
   unsupported: 'idle',
   deferred: 'warn',
 };
 
 function OutcomeIcon({ kind }: { kind: Outcome['kind'] }) {
-  if (kind === 'applied') return <IconCheckSmall size={12} />;
+  if (kind === 'applied' || kind === 'protected') return <IconCheckSmall size={12} />;
   if (kind === 'failed') return <IconCrossSmall size={12} />;
   return <IconDashSmall size={12} />;
 }

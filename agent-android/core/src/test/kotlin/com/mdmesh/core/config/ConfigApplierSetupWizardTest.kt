@@ -101,8 +101,29 @@ class ConfigApplierSetupWizardTest {
             packageName = pkg
             applicationInfo = ApplicationInfo().apply { packageName = pkg }
         })
-        assertEquals("applied", a.reapplyPersisted()?.outcomes?.get("appRestrictions.$pkg"))
+        assertNull(a.applyAfterInstall("com.example.unrelated"))
+        assertEquals("applied", a.applyAfterInstall(pkg)?.outcomes?.get("appRestrictions.$pkg"))
         assertEquals("applied", reports.last().outcomes["appRestrictions.$pkg"])
+        // An update of the same package and revision must not be skipped.
+        assertEquals("applied", a.applyAfterInstall(pkg)?.outcomes?.get("appRestrictions.$pkg"))
+        assertEquals("applied", a.reapplyAppRestrictions()?.outcomes?.get("appRestrictions.$pkg"))
+    }
+
+    @Test fun `offline periodic reapply hides a package installed without a broadcast`() = runTest {
+        val dpm = context.getSystemService(DevicePolicyManager::class.java)
+        val admin = ComponentName(context, "AdminReceiver")
+        shadowOf(dpm).setDeviceOwner(admin)
+        context.getSharedPreferences("mdm_app_restrictions", 0).edit().clear().commit()
+        val pkg = "com.example.missedhide"
+        val a = ConfigApplier(fixedToggles(), appliers().second, {}, config, setPowerMode = {},
+            appRestrictions = AppRestrictions(context, DpmHandle(dpm, admin)))
+        a.apply(ConfigApplyPayload(revision = "hide", appRestrictions = mapOf(pkg to "hide")))
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = pkg
+            applicationInfo = ApplicationInfo().apply { packageName = pkg }
+        })
+        assertEquals("applied", a.reapplyAppRestrictions()?.outcomes?.get("appRestrictions.$pkg"))
+        assertTrue(dpm.isApplicationHidden(admin, pkg))
     }
 
     @Before

@@ -17,6 +17,8 @@ public class DeviceSyncRow {
     private String telemetry;
     /** The latest config.apply result reports a deferred outcome (e.g. Wi-Fi radio Off on the only network). */
     private boolean lastApplyDeferred;
+    /** Latest config.apply detail, used when a live outcome snapshot is unavailable. */
+    private String lastApplyDetail;
     /** devices.wipedAt is set: the device erased itself and can't report a new revision. */
     private boolean wiped;
 }

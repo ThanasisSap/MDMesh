@@ -71,7 +71,8 @@ export function presenceOf(lastUpdate: number | undefined, hasIssue: boolean, no
  * only wiped devices has no live device to vouch for, so it isn't clean.
  */
 export function isCleanSummary(s: ConfigSyncSummary): boolean {
-  return s.total > 0 && s.outOfSync === 0 && s.unsupported === 0 && s.neverSeen === 0 && (s.deferred ?? 0) === 0;
+  return s.total > 0 && s.outOfSync === 0 && s.unsupported === 0 && s.neverSeen === 0
+    && (s.deferred ?? 0) === 0 && (s.failed ?? 0) === 0;
 }
 
 /**

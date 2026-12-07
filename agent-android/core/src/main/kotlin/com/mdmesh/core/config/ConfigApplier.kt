@@ -128,7 +128,7 @@ class ConfigApplier(
         val rules = doc.appPermissions.orEmpty().filter { it.packageName == packageName }.flatMap { entry ->
             entry.permissions.map { (permission, state) -> AppPermissionRule(packageName, permission, state) }
         }
-        if (rules.isEmpty()) return@locked null
+        if (rules.isEmpty() && doc.appRestrictions?.containsKey(packageName) != true) return@locked null
         applyDeliveredLocked(doc).also { if (!succeeded(it)) store.markStale() }
     }
 
@@ -459,9 +459,20 @@ class ConfigApplier(
      * reports it stale anyway (`reportedRevision`).
      */
     suspend fun reapplyPersisted(): ConfigApplyResult? = locked {
+        reapplyPersistedLocked()
+    }
+
+    /** Periodic offline safety net only runs when the current document manages app restrictions. */
+    suspend fun reapplyAppRestrictions(): ConfigApplyResult? = locked {
+        val doc = store.delivered ?: store.load() ?: return@locked null
+        if (doc.appRestrictions.isNullOrEmpty()) return@locked null
+        reapplyPersistedLocked()
+    }
+
+    private suspend fun reapplyPersistedLocked(): ConfigApplyResult? {
         val saved = store.load()
-        val doc = store.delivered ?: saved ?: return@locked null
-        applyLocked(doc, toggles(), listOfNotNull(saved, doc).distinct(), persist = false)
+        val doc = store.delivered ?: saved ?: return null
+        return applyLocked(doc, toggles(), listOfNotNull(saved, doc).distinct(), persist = false)
             .also { if (!succeeded(it) && doc.revision == saved?.revision) store.markStale() }
     }
 

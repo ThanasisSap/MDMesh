@@ -29,6 +29,7 @@ import com.mdmesh.core.store.AgentDataStores
 import com.mdmesh.core.store.DeviceIdentity
 import com.mdmesh.core.sync.CheckInCoordinator
 import com.mdmesh.core.sync.CheckInWorker
+import com.mdmesh.core.sync.ConfigReapplyWorker
 import com.mdmesh.core.config.ConfigApplier
 import com.mdmesh.core.sync.CredentialsFollower
 import com.mdmesh.core.sync.SyncStatus
@@ -59,6 +60,7 @@ import javax.inject.Inject
 class CheckInService : LifecycleService() {
 
     private var dndDiagnostic: DndDiagnostic? = null
+    private val packageReceiver = PackageEventReceiver()
 
     @Inject lateinit var coordinator: CheckInCoordinator
     @Inject lateinit var transport: TransportManager
@@ -138,6 +140,14 @@ class CheckInService : LifecycleService() {
             addAction(Intent.ACTION_BATTERY_LOW)
         }
         ContextCompat.registerReceiver(this, powerReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        val packages = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        }
+        ContextCompat.registerReceiver(this, packageReceiver, packages, ContextCompat.RECEIVER_NOT_EXPORTED)
+        Log.i(TAG, "Package change receiver registered")
+        ConfigReapplyWorker.scheduleNow(this)
         // Best effort: the system caps callbacks per app (API 30+ throws past it); the backoff still retries.
         runCatching { connectivity.registerDefaultNetworkCallback(networkCallback) }
             .onFailure { Log.w(TAG, "network callback not registered", it) }
@@ -247,6 +257,7 @@ class CheckInService : LifecycleService() {
     override fun onDestroy() {
         dndDiagnostic?.stop()
         runCatching { unregisterReceiver(powerReceiver) }
+        runCatching { unregisterReceiver(packageReceiver) }
         runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
         transport.stop()
         super.onDestroy()

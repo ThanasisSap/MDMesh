@@ -2,8 +2,10 @@
 
 To block or hide an app that is not in the Library, add it under Apps → Custom APK → Use a link with its display name
 and package name, leaving the APK link empty. Assign it to a configuration and choose Block or Hide. It cannot be
-installed from this entry. On compatible agents a missing package is reported as deferred until it is installed;
-the agent then reapplies the restriction and reports the result at check-in.
+installed from this entry. A missing package shows as Protected – Not installed on compatible agents; the agent
+reapplies the restriction after installation and reports the result at check-in. The policy is stored offline. A
+running agent watches package changes; it also checks on startup and periodically (15 minutes, subject to Android
+scheduling). Restriction happens after installation, so an app may briefly be usable before the agent applies it.
 
 <sub>[← README](../README.md) · [Deploy](../DEPLOY.md) · [Upgrading](UPGRADING.md) · **Operations** · [Structure](../STRUCTURE.md) · [Contributing](../CONTRIBUTING.md) · [Releasing](../RELEASING.md)</sub>
 

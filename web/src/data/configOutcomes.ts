@@ -1,6 +1,7 @@
 // config.apply outcomes (the agent's per-key result in a command's `detail`): labels, classification and the one-line
 // summary. Shared by the device page's configuration panel and the command history wording (deviceActivity.ts).
 import { CONFIG_FIELDS } from './configFields';
+import { isProtectedMissingApp } from './restrictionOutcome';
 
 /** A field's label by the key its outcome carries. */
 const FIELD_LABEL = new Map(CONFIG_FIELDS.map((f) => [f.wire ?? f.key, f.label]));
@@ -55,7 +56,7 @@ export function outcomeKeyLabel(key: string): string {
   return FIELD_LABEL.get(k) ?? key;
 }
 
-export type OutcomeKind = 'applied' | 'failed' | 'unsupported' | 'deferred';
+export type OutcomeKind = 'applied' | 'protected' | 'failed' | 'unsupported' | 'deferred';
 
 export interface Outcome {
   key: string;
@@ -96,6 +97,7 @@ export function classifyOutcome(key: string, raw: string): Outcome {
   if (raw === 'applied') return { key, label, kind: 'applied', text: 'Applied' };
   if (raw === 'unsupported') return { key, label, kind: 'unsupported', text: 'Not supported' };
   if (raw === 'not-requested') return { key, label, kind: 'unsupported', text: 'Not requested by this app' };
+  if (isProtectedMissingApp(key, raw)) return { key, label, kind: 'protected', text: 'Protected – Not installed' };
   if (raw.startsWith('deferred')) return { key, label, kind: 'deferred', text: 'Deferred', reason: reasonOf('deferred') };
   if (raw.startsWith('failed')) return { key, label, kind: 'failed', text: 'Failed', reason: reasonOf('failed') };
   return { key, label, kind: 'failed', text: raw };
@@ -107,6 +109,7 @@ export function outcomeSummary(list: Outcome[]): string {
   const parts: string[] = [];
   const applied = n('applied');
   parts.push(`${applied} setting${applied === 1 ? '' : 's'} applied`);
+  if (n('protected')) parts.push(`${n('protected')} protected, not installed`);
   if (n('failed')) parts.push(`${n('failed')} failed`);
   if (n('deferred')) parts.push(`${n('deferred')} deferred`);
   if (n('unsupported')) parts.push(`${n('unsupported')} not supported on this device`);

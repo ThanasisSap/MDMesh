@@ -10,10 +10,14 @@ Unreleased.
 ## Unreleased
 
 Fixes
+- Agent 609 automatically reapplies Block and Hide after app changes, reports restriction-only apps as protected while absent, and applies the current configuration on Sync now.
+- Reapply Block and Hide after app changes, offline restarts and periodic checks; Sync now reapplies the current configuration.
+- Show missing apps protected by Block or Hide without flagging the device as needing attention.
 - Add apps without an APK for Block or Hide; Agent 608 reports missing apps as deferred until installed.
 - Restore the DigiParts enrollment management API after deployment.
 
 Under the hood
+- On Android 16, DND protection still depends on Notification Listener Access remaining enabled; users can disable that access in system settings.
 - Let DigiParts deployment administrators manage verified enrollment agent versions from the Enrollment screen.
 - Add a deployment-admin API for verified DigiParts enrollment APKs, a stable download path and rollback copies.
 - Add an experimental DND Helper notification listener to evaluate Android's DND access auto-approval.

@@ -179,7 +179,9 @@ public interface AgentDeviceMapper {
             "s.appliedConfigRevision AS appliedConfigRevision, s.telemetry AS telemetry, d.wipedAt IS NOT NULL AS wiped, " +
             "COALESCE((SELECT c.detail LIKE '%\"deferred:%' FROM agentCommand c " +
             "          WHERE c.deviceNumber = d.number AND c.type = 'config.apply' ORDER BY c.id DESC LIMIT 1), false) " +
-            "AS lastApplyDeferred " +
+            "AS lastApplyDeferred, " +
+            "(SELECT c.detail FROM agentCommand c WHERE c.deviceNumber = d.number AND c.type = 'config.apply' " +
+            " ORDER BY c.id DESC LIMIT 1) AS lastApplyDetail " +
             "FROM devices d LEFT JOIN device_state s ON s.deviceNumber = d.number " +
             "WHERE d.customerId = #{customerId} AND d.configurationId IS NOT NULL"})
     List<DeviceSyncRow> listDevicesForSync(@Param("customerId") int customerId);

@@ -341,13 +341,18 @@ object AgentModule {
     fun provideAppInstallHandler(
         installManager: InstallManager,
         applier: ConfigApplier,
+        configResults: com.mdmesh.core.config.ConfigResultStore,
         kiosk: KioskApplier,
         @ApplicationContext context: Context,
     ): CommandHandler =
         AppInstallHandler(
             installManager,
             AppInstallHandler.afterInstall({ pkg ->
-                if (applier.applyAfterInstall(pkg) != null) com.mdmesh.core.sync.CheckInWorker.scheduleAfterCurrent(context)
+                val before = configResults.read()
+                val after = applier.applyAfterInstall(pkg)
+                if (after != null && after != before) {
+                    com.mdmesh.core.sync.CheckInWorker.scheduleAfterCurrentOnce(context)
+                }
             }, kiosk),
         )
 

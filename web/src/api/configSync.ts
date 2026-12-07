@@ -1,5 +1,6 @@
 import { apiClient } from './client';
 import type { DeviceEvent } from './events';
+import { isProtectedMissingApp } from '../data/restrictionOutcome';
 
 export interface ConfigStatus {
   configurationId?: number | null;
@@ -28,6 +29,8 @@ export interface ConfigSyncSummary {
   configurationId: number; total: number; inSync: number; outOfSync: number; unsupported: number; neverSeen: number;
   /** Of inSync: devices whose latest config.apply deferred some settings (absent on older servers). */
   deferred?: number;
+  /** Of inSync: devices with a failed outcome (absent on older servers). */
+  failed?: number;
   /** Wiped devices still on this configuration: outside total, but they block deleting it (absent on older servers). */
   wiped?: number;
 }
@@ -114,7 +117,7 @@ export function summarizeStatus(s: ConfigStatus | null): { tone: 'ok' | 'warn' |
   if (s.inSync) {
     const outcomes = currentOutcomes(s)?.outcomes ?? {};
     if (Object.values(outcomes).some((o) => o.startsWith('failed'))) return { tone: 'alert', label: 'Apply failed' };
-    const deferred = Object.values(outcomes).some((o) => o.startsWith('deferred'));
+    const deferred = Object.entries(outcomes).some(([key, value]) => value.startsWith('deferred') && !isProtectedMissingApp(key, value));
     return deferred ? { tone: 'warn', label: SOME_DEFERRED_LABEL } : { tone: 'ok', label: 'In sync' };
   }
   const st = s.lastCommand?.status;
