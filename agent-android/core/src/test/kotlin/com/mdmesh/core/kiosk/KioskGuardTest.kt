@@ -41,6 +41,37 @@ class KioskGuardTest {
         wiping: Boolean = false,
     ) = KioskGuard(d, records, AGENT, { factoryReset }, { rules }, { wiping }) { false }
 
+    @Test fun `temporary app control does not trigger kiosk cleanup or clear other app protection`() {
+        val d = device().apply {
+            restrictions += appsControl
+            uninstallBlocked += "com.other"
+        }
+        val g = KioskGuard(d, LoggedRecords(d), AGENT, dndAppsControlHeld = { true }) { false }
+        assertEquals(KioskResult.Ok, g.settleOutsideKiosk())
+        assertTrue(appsControl in d.restrictions)
+        assertTrue("com.other" in d.uninstallBlocked)
+    }
+
+    @Test fun `kiosk disarm preserves temporary app control`() {
+        val d = device()
+        val g = KioskGuard(d, LoggedRecords(d), AGENT, dndAppsControlHeld = { true }) { false }
+        assertEquals(KioskResult.Ok, g.arm(setOf("com.kiosk")))
+        assertEquals(KioskResult.Ok, g.disarm())
+        assertTrue(appsControl in d.restrictions)
+        assertFalse(windows in d.restrictions)
+    }
+
+    @Test fun `lost kiosk record cannot remove another policy's uninstall protection`() {
+        val d = device().apply {
+            restrictions += windows
+            uninstallBlocked += "com.other"
+        }
+        val g = KioskGuard(d, LoggedRecords(d), AGENT, externallyProtectedPackage = { it == "com.other" }) { false }
+        assertEquals(KioskResult.Ok, g.settleOutsideKiosk())
+        assertTrue("com.other" in d.uninstallBlocked)
+        assertFalse(windows in d.restrictions)
+    }
+
     @Test fun `arming saves its record before it changes the device, then holds every protection`() {
         val d = device()
         val g = guard(d)

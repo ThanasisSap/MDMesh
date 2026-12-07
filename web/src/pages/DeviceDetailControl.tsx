@@ -50,7 +50,7 @@ import { capitalise, commandStatus, configNeedsPanel, fmtWhen, isoTime, shortRev
 import type { DeviceView } from '../api/devices';
 import { classifyOutcome, outcomeSummary, unsupportedOutcomeReason, type Outcome } from '../data/configOutcomes';
 import { commandDetail, commandName, commandTime } from '../data/deviceActivity';
-import { parseOutcomes } from '../api/configSync';
+import { currentOutcomes } from '../api/configSync';
 import { fmtDateTime } from '../ui/format';
 import { versionAtLeast } from '../data/kiosk';
 
@@ -127,7 +127,7 @@ export function ConfigPanel({
 }) {
   const titleId = useId();
   const verdict = summarizeStatus(status);
-  const parsed = parseOutcomes(status?.lastCommand?.detail);
+  const parsed = currentOutcomes(status);
   const outcomes = useMemo(() => Object.entries(parsed?.outcomes ?? {}).map(([k, v]) => {
     const outcome = classifyOutcome(k, String(v));
     return outcome.kind === 'unsupported'
@@ -276,8 +276,7 @@ export function ConfigPanel({
     title = 'Some settings were deferred';
     text = (
       <>
-        {strongName}: {outcomeSummary(outcomes)} Deferred settings are tried again at the next configuration change,
-        reboot or agent update.
+        {strongName}: {outcomeSummary(outcomes)} Deferred settings are checked again when their prerequisites change.
       </>
     );
   } else if (status.inSync && unsupported > 0) {

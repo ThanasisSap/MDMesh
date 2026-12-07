@@ -65,6 +65,7 @@ class ConfigApplier(
     private val userSetup: UserSetup = UserSetup.Complete,
     private val appRestrictions: AppRestrictions? = null,
     private val applyDndProtection: (suspend (ConfigDndProtection) -> String)? = null,
+    private val onResult: (ConfigApplyResult) -> Unit = {},
 ) {
     private val mutex = Mutex()
 
@@ -119,9 +120,8 @@ class ConfigApplier(
      * not installed; without this they would wait for the server's re-send, an hour later, while the app ran under
      * the device-wide auto-grant. An update may also request a configured permission the old version didn't.
      *
-     * A delivered document that is not saved yet is applied whole, exactly as the server's re-send would, so it is
-     * saved (and reported in sync) when nothing else fails. The saved one gets only this app's rules again; if one
-     * fails, the revision is marked stale so the server re-sends the document. Null when no rule names the app.
+     * Reapply the complete delivered document, saving and reporting its current outcomes. A failure marks the revision
+     * stale for the server to retry. Null when no rule names the app.
      */
     suspend fun applyAfterInstall(packageName: String): ConfigApplyResult? = locked {
         val doc = store.delivered ?: store.load() ?: return@locked null
@@ -129,12 +129,7 @@ class ConfigApplier(
             entry.permissions.map { (permission, state) -> AppPermissionRule(packageName, permission, state) }
         }
         if (rules.isEmpty()) return@locked null
-        // Against the saved document, not revision(): a stale mark (a wipe, storage recovery, the Wi-Fi self-heal) must
-        // not cut an unsaved newer document down to this app's rules.
-        if (doc.revision != store.load()?.revision) return@locked applyDeliveredLocked(doc)
-        val outcomes = rules.associate { it.key to setRule(it) }
-        if (outcomes.values.any(ConfigOutcome::isFailed)) store.markStale()
-        ConfigApplyResult(doc.revision, outcomes)
+        applyDeliveredLocked(doc).also { if (!succeeded(it)) store.markStale() }
     }
 
     /**
@@ -230,6 +225,7 @@ class ConfigApplier(
         }
         val result = ConfigApplyResult(doc.revision, outcomes)
         if (persist && succeeded(result)) store.save(doc)
+        onResult(result)
         return result
     }
 
@@ -312,7 +308,7 @@ class ConfigApplier(
         AppPermissionOutcome.Applied -> ConfigOutcome.APPLIED
         AppPermissionOutcome.Unsupported -> ConfigOutcome.UNSUPPORTED
         AppPermissionOutcome.NotRequested -> NOT_REQUESTED
-        AppPermissionOutcome.NotInstalled -> ConfigOutcome.failed("app not installed")
+        AppPermissionOutcome.NotInstalled -> ConfigOutcome.deferred("app not installed")
         is AppPermissionOutcome.Failed -> ConfigOutcome.failed(outcome.reason)
     }
 

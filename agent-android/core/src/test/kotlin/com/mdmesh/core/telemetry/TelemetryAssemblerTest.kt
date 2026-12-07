@@ -35,4 +35,11 @@ class TelemetryAssemblerTest {
         val a = TelemetryAssembler({ error("x") }, { error("x") }, { dyn() }, { sec })
         assertEquals(sec, a.snapshot().security)
     }
+
+    @Test fun includesTheVerifiedConfigurationSnapshot() = runTest {
+        val result = com.mdmesh.proto.ConfigApplyResult("r", mapOf("dndProtection" to "deferred: access_required"))
+        val assembler = TelemetryAssembler({ error("x") }, { error("x") }, { dyn() }, { error("x") },
+            configOutcomes = { result })
+        assertEquals(result, assembler.snapshot().configOutcomes)
+    }
 }

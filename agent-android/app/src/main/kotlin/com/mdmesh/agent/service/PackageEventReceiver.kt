@@ -18,7 +18,7 @@ class PackageEventReceiver : BroadcastReceiver() {
             Intent.ACTION_PACKAGE_ADDED -> {
                 if (!replacing) runCatching { EventLog(context).record(EventType.APP_INSTALLED, pkg) }
                 if (pkg == HelperProtection.PACKAGE) runCatching { HelperProtection.restore(context) }
-                runCatching { ConfigReapplyWorker.scheduleNow(context) }
+                if (pkg != null) runCatching { ConfigReapplyWorker.scheduleAfterPackageChange(context, pkg) }
             }
             Intent.ACTION_PACKAGE_REMOVED ->
                 if (!replacing) runCatching { EventLog(context).record(EventType.APP_UNINSTALLED, pkg) }

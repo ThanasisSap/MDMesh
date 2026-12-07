@@ -11,6 +11,7 @@ data class TelemetrySnapshot(
     val identity: IdentityInfo? = null,
     val security: SecurityPosture? = null,
     val dndHelper: DndHelperStatus? = null,
+    val configOutcomes: ConfigApplyResult? = null,
 )
 
 @Serializable
@@ -22,6 +23,7 @@ data class DndHelperStatus(
     val serviceRunning: Boolean? = null,
     val enabled: Boolean? = null,
     val error: String? = null,
+    val interruptionFilter: Int? = null,
 )
 
 @Serializable

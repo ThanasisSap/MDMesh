@@ -59,6 +59,8 @@ class KioskGuard(
     private val wiping: () -> Boolean = { false },
     /** Shared with the configuration's rules, the other writer of grant states ([PermissionGrantLock]). */
     private val grantLock: PermissionGrantLock = PermissionGrantLock(),
+    private val dndAppsControlHeld: () -> Boolean = { false },
+    private val externallyProtectedPackage: (String) -> Boolean = { false },
     /**
      * Whether lock task is active now. A record marked releasing whose re-arm couldn't be saved still holds Factory
      * reset while the device is locked: the next process reads the older record, not what the arm set. No default:
@@ -69,8 +71,7 @@ class KioskGuard(
 
     /**
      * Held while armed and lifted when kiosk ends: app control, overlays, and installs from unknown sources (blocked
-     * while in kiosk). Nothing else in the agent sets them, so this admin's value before kiosk is off, and lifting them
-     * restores it.
+     * while in kiosk). DND Protection can also hold app control, so it is kept when kiosk ends if DND still needs it.
      */
     private val kioskRestrictions = KIOSK_RESTRICTIONS + control.unknownSourcesRestriction
 
@@ -114,7 +115,7 @@ class KioskGuard(
      * it saved first and protects them as well (a kiosk switch protects both until [commit]). A step that fails is
      * reported, and the others are still made.
      */
-    fun arm(apps: Set<String>): KioskResult {
+    fun arm(apps: Set<String>): KioskResult = synchronized(AppsControlLock) {
         if (!control.isDeviceOwner()) return KioskResult.Unsupported
         val current = record()
         // Unreadable: the device is still protected, from a record held only for this arm (never saved over the
@@ -151,7 +152,7 @@ class KioskGuard(
         val gone = rec?.packages.orEmpty() - (apps - ownPackage)
         if (rec == null || gone.isEmpty() || !control.isDeviceOwner()) return KioskResult.Ok
         val failures = mutableListOf<String>()
-        val kept = gone.filterNot { pkg -> control.setUninstallBlocked(pkg, false) }.toSet()
+        val kept = gone.filterNot { pkg -> externallyProtectedPackage(pkg) || control.setUninstallBlocked(pkg, false) }.toSet()
         kept.forEach { failures += "$it's uninstall block could not be lifted" }
         val theirs = rec.denied.filter { pairPackage(it) in gone }
         val released = theirs.filter(::releaseDenial).toSet()
@@ -166,7 +167,7 @@ class KioskGuard(
      * Kiosk has ended: put back what the guard changed, then forget it. Call only once lock task is known to have
      * ended ([KioskApplier] checks). [alsoUnblock]: kiosk apps to unblock even when the record was lost.
      */
-    fun disarm(alsoUnblock: Set<String> = emptySet()): KioskResult {
+    fun disarm(alsoUnblock: Set<String> = emptySet()): KioskResult = synchronized(AppsControlLock) {
         if (!control.isDeviceOwner()) return KioskResult.Unsupported
         val rec = record()
         // Unknown (unreadable): nothing is undone yet.
@@ -186,8 +187,9 @@ class KioskGuard(
             if (blocked == null) failures += APPS_NOT_LISTED
             alsoUnblock + blocked.orEmpty()
         }
-        setUninstallBlocked(unblock, false, failures)
-        kioskRestrictions.forEach { setRestriction(it, false, failures) }
+        setUninstallBlocked(unblock.filterNot(externallyProtectedPackage).toSet(), false, failures)
+        kioskRestrictions.filterNot { it == UserManager.DISALLOW_APPS_CONTROL && dndAppsControlHeld() }
+            .forEach { setRestriction(it, false, failures) }
         val resetBefore = failures.size
         factoryResetAfterKiosk(rec)?.let { blocked ->
             // A wipe under way keeps it lifted; its own end re-applies the configuration.
@@ -204,12 +206,14 @@ class KioskGuard(
 
     /**
      * Outside kiosk (nothing wants the guard): disarms a guard that is armed, and also one whose record was lost but
-     * whose restrictions this admin still holds. Only the guard sets [kioskRestrictions], so holding any is
-     * proof the guard set them. An unreadable record is unknown: nothing is done until it can be read.
+     * whose restrictions this admin still holds. App control alone is not evidence of kiosk when DND holds it.
+     * An unreadable record is unknown: nothing is done until it can be read.
      */
-    fun settleOutsideKiosk(): KioskResult {
+    fun settleOutsideKiosk(): KioskResult = synchronized(AppsControlLock) {
         val armed = control.isDeviceOwner() &&
-            (record() != null || unreadable || kioskRestrictions.any { control.holdsRestriction(it) == true })
+            (record() != null || unreadable || kioskRestrictions.any {
+                !(it == UserManager.DISALLOW_APPS_CONTROL && dndAppsControlHeld()) && control.holdsRestriction(it) == true
+            })
         return if (armed) disarm() else KioskResult.Ok
     }
 

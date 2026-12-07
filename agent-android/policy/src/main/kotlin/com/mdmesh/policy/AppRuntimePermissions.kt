@@ -63,9 +63,19 @@ class DeviceOwnerAppRuntimePermissions(
             else -> return AppPermissionOutcome.Failed("invalid state")
         }
         return runCatching {
-            if (handle.dpm.setPermissionGrantState(handle.admin, packageName, permission, grantState)) {
-                AppPermissionOutcome.Applied
-            } else AppPermissionOutcome.Failed("Android rejected the permission change")
+            if (!handle.dpm.setPermissionGrantState(handle.admin, packageName, permission, grantState)) {
+                AppPermissionOutcome.Failed("Android rejected the permission change")
+            } else {
+                val fixed = handle.dpm.getPermissionGrantState(handle.admin, packageName, permission)
+                val granted = context.packageManager.checkPermission(permission, packageName) == PackageManager.PERMISSION_GRANTED
+                if (permissionStateMatches(grantState, fixed, granted)) {
+                    AppPermissionOutcome.Applied
+                } else AppPermissionOutcome.Failed("permission state did not match")
+            }
         }.getOrElse { AppPermissionOutcome.Failed(it.message ?: "permission policy failed") }
     }
 }
+
+internal fun permissionStateMatches(requested: Int, actual: Int, granted: Boolean): Boolean =
+    actual == requested && (requested == DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT ||
+        granted == (requested == DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED))

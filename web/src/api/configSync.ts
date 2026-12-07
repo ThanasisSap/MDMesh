@@ -9,6 +9,7 @@ export interface ConfigStatus {
   inSync: boolean;
   supported: boolean;
   lastCommand?: { id: number; status: string; detail?: string | null; createdAt?: number; completedAt?: number } | null;
+  liveOutcomes?: ConfigOutcomes | null;
   /**
    * The kiosk background image the device's configuration specifies (absent without one, and on older servers). Not
    * what the device shows: agents don't report that yet.
@@ -33,6 +34,11 @@ export interface ConfigSyncSummary {
 
 /** Shape of `lastCommand.detail` for config.apply (proto/payloads/config-apply-result.schema.json). */
 export interface ConfigOutcomes { revision?: string; outcomes: Record<string, string> }
+
+export function currentOutcomes(s: ConfigStatus | null): ConfigOutcomes | null {
+  return s?.liveOutcomes && s.currentRevision && s.liveOutcomes.revision === s.currentRevision
+    ? s.liveOutcomes : parseOutcomes(s?.lastCommand?.detail);
+}
 
 export function getConfigStatus(deviceId: number | string): Promise<ConfigStatus | null> {
   return apiClient.get<ConfigStatus | null>(`/private/agent/v1/devices/${deviceId}/configStatus`);
@@ -106,7 +112,8 @@ export function summarizeStatus(s: ConfigStatus | null): { tone: 'ok' | 'warn' |
   if (!s || s.configurationId == null) return { tone: 'idle', label: 'No configuration' };
   if (!s.supported) return { tone: 'warn', label: 'Agent too old' };
   if (s.inSync) {
-    const outcomes = parseOutcomes(s.lastCommand?.detail)?.outcomes ?? {};
+    const outcomes = currentOutcomes(s)?.outcomes ?? {};
+    if (Object.values(outcomes).some((o) => o.startsWith('failed'))) return { tone: 'alert', label: 'Apply failed' };
     const deferred = Object.values(outcomes).some((o) => o.startsWith('deferred'));
     return deferred ? { tone: 'warn', label: SOME_DEFERRED_LABEL } : { tone: 'ok', label: 'In sync' };
   }

@@ -1,6 +1,7 @@
 package com.mdmesh.agent.dnd
 
 import android.content.Context
+import android.app.NotificationManager
 import android.content.pm.PackageManager
 import android.os.Bundle
 import com.mdmesh.agent.admin.HelperProtection
@@ -54,6 +55,10 @@ class HelperReconciler internal constructor(context: Context, private val platfo
     private val mutex = Mutex()
     private val prefs = context.getSharedPreferences("dnd_helper_policy", Context.MODE_PRIVATE)
 
+    fun policyEnabled(): Boolean = prefs.getString("policy", null)?.let {
+        runCatching { HelperPolicy.decode(it).mode == HelperPolicy.Mode.ENABLED }.getOrDefault(false)
+    } ?: false
+
     /** Atomically save an approved policy before applying it. Identical policies do not reset the retry budget. */
     suspend fun approve(policy: HelperPolicy): HelperReconcileResult = mutex.withLock {
         policy.validate()
@@ -92,15 +97,16 @@ class HelperReconciler internal constructor(context: Context, private val platfo
             val access = status.getBoolean("policy_access")
             val enabled = status.getBoolean("enabled")
             val running = status.getBoolean("service_running")
+            val filter = if (status.containsKey("interruption_filter")) status.getInt("interruption_filter") else null
             val error = helperReportedError(status.getString("error"), access) ?: prefs.getString("last_error", null)
             val state = when {
                 enabled && !access -> "access_required"
                 error != null -> "error"
-                enabled && !running -> "starting"
+                enabled && (!running || filter != NotificationManager.INTERRUPTION_FILTER_ALL) -> "starting"
                 enabled -> "enabled"
                 else -> "disabled"
             }
-            DndHelperStatus(state, status.getString("version"), version, access, running, enabled, error)
+            DndHelperStatus(state, status.getString("version"), version, access, running, enabled, error, filter)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -201,7 +207,10 @@ class HelperReconciler internal constructor(context: Context, private val platfo
             val error = helperReportedError(status.getString("error"), status.getBoolean("policy_access"))
             if (enabled && error != null) return HelperReconcileResult("error", status, error)
             if (status.getBoolean("enabled") != enabled) return HelperReconcileResult("error", status, "Helper policy not applied")
-            if (enabled && !status.getBoolean("service_running")) return HelperReconcileResult("starting", status)
+            if (enabled && (!status.getBoolean("service_running") || !status.containsKey("interruption_filter") ||
+                    status.getInt("interruption_filter") != NotificationManager.INTERRUPTION_FILTER_ALL)) {
+                return HelperReconcileResult("starting", status)
+            }
             return HelperReconcileResult(if (enabled) "enabled" else "disabled", status)
         } catch (e: CancellationException) {
             throw e

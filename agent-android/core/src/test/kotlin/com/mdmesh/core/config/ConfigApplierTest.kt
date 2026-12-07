@@ -128,7 +128,7 @@ class ConfigApplierTest {
         ), calls)
     }
 
-    @Test fun `a permission whose app is not installed keeps configuration retryable`() = runTest {
+    @Test fun `a permission whose app is not installed is deferred`() = runTest {
         val permissions = object : AppRuntimePermissions {
             override fun set(packageName: String, permission: String, state: String) = AppPermissionOutcome.NotInstalled
         }
@@ -138,8 +138,8 @@ class ConfigApplierTest {
             appPermissions = listOf(ConfigAppPermissions("org.example", mapOf("android.permission.CAMERA" to "deny"))),
         )
         val result = applier(fixedToggles(), kiosk(FakeController()), {}, store, permissions).apply(payload)
-        assertTrue(ConfigOutcome.isFailed(result.outcomes["appPermissions.org.example.android.permission.CAMERA"]!!))
-        assertNull(store.revision())
+        assertEquals(ConfigOutcome.deferred("app not installed"), result.outcomes["appPermissions.org.example.android.permission.CAMERA"])
+        assertEquals("p1", store.revision())
     }
 
     /** Answers NotInstalled until [installed] has the package, then [answer]; records every call. */
@@ -158,12 +158,26 @@ class ConfigApplierTest {
         appPermissions = listOf(ConfigAppPermissions("org.example", mapOf("android.permission.CAMERA" to "deny"))),
     )
 
+    @Test fun `complete reported outcome changes from deferred to applied after installation`() = runTest {
+        val permissions = FakeAppPermissions()
+        val snapshots = mutableListOf<com.mdmesh.proto.ConfigApplyResult>()
+        val a = ConfigApplier(fixedToggles(), kiosk(FakeController()), {}, InMemoryConfigStateStore(), {},
+            appPermissions = permissions, onResult = { snapshots += it })
+        a.apply(denyCamera)
+        val key = "appPermissions.org.example.android.permission.CAMERA"
+        assertEquals(ConfigOutcome.deferred("app not installed"), snapshots.last().outcomes[key])
+        permissions.installed += "org.example"
+        a.applyAfterInstall("org.example")
+        assertEquals(ConfigOutcome.APPLIED, snapshots.last().outcomes[key])
+        assertEquals("p1", snapshots.last().revision)
+    }
+
     @Test fun `an app installed after config apply gets its rules at once and the document is saved`() = runTest {
         val permissions = FakeAppPermissions()
         val store = InMemoryConfigStateStore()
         val a = applier(fixedToggles(), kiosk(FakeController()), {}, store, permissions)
-        assertFalse(ConfigApplier.succeeded(a.apply(denyCamera)))
-        assertNull(store.revision())
+        assertTrue(ConfigApplier.succeeded(a.apply(denyCamera)))
+        assertEquals("p1", store.revision())
 
         permissions.installed += "org.example"
         val after = a.applyAfterInstall("org.example")!!
@@ -172,6 +186,8 @@ class ConfigApplierTest {
         assertEquals(ConfigOutcome.APPLIED, after.outcomes["appPermissions.org.example.android.permission.CAMERA"])
         assertEquals("p1", store.revision())
         assertEquals(Triple("org.example", "android.permission.CAMERA", "deny"), permissions.calls.last())
+        assertEquals(ConfigOutcome.APPLIED, a.apply(denyCamera).outcomes["appPermissions.org.example.android.permission.CAMERA"])
+        assertEquals("p1", store.reportedRevision())
     }
 
     /**
@@ -184,7 +200,7 @@ class ConfigApplierTest {
             val store = InMemoryConfigStateStore()
             val a = applier(fixedToggles(), kiosk(FakeController()), {}, store, permissions)
             a.apply(ConfigApplyPayload(revision = "A"))
-            assertFalse(ConfigApplier.succeeded(a.apply(denyCamera)))
+            assertTrue(ConfigApplier.succeeded(a.apply(denyCamera)))
             store.markStale()
 
             permissions.installed += "org.example"
@@ -420,7 +436,7 @@ class ConfigApplierTest {
      * again. Marking the revision stale there would make the install apply only that app's rule and never save B.
      */
     @Test fun `an unsaved document whose boot re-apply fails is applied whole once its app is installed`() = runTest {
-        val permissions = FakeAppPermissions()
+        val permissions = FakeAppPermissions(AppPermissionOutcome.Failed("device error")).apply { installed += "org.example" }
         val store = InMemoryConfigStateStore()
         val a = applier(fixedToggles(), kiosk(FakeController()), {}, store, permissions)
         a.apply(ConfigApplyPayload(revision = "A"))
@@ -429,7 +445,7 @@ class ConfigApplierTest {
         assertFalse(ConfigApplier.succeeded(a.reapplyPersisted()!!))
         assertEquals("A", store.revision())
 
-        permissions.installed += "org.example"
+        permissions.answer = AppPermissionOutcome.Applied
         assertTrue(ConfigApplier.succeeded(a.applyAfterInstall("org.example")!!))
         assertEquals("p1", store.revision())
         assertEquals("p1", store.reportedRevision())

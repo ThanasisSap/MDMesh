@@ -21,12 +21,15 @@ import androidx.lifecycle.lifecycleScope
 import com.mdmesh.agent.R
 import com.mdmesh.agent.dnd.DndDiagnostic
 import com.mdmesh.agent.dnd.HelperReconciler
+import com.mdmesh.agent.dnd.DndStatusMonitor
 import com.mdmesh.core.action.NotificationPermissionAccess
 import com.mdmesh.core.install.InstallManager
 import com.mdmesh.core.power.PowerModeStore
 import com.mdmesh.core.store.AgentDataStores
 import com.mdmesh.core.store.DeviceIdentity
 import com.mdmesh.core.sync.CheckInCoordinator
+import com.mdmesh.core.sync.CheckInWorker
+import com.mdmesh.core.config.ConfigApplier
 import com.mdmesh.core.sync.CredentialsFollower
 import com.mdmesh.core.sync.SyncStatus
 import com.mdmesh.core.telemetry.EventLog
@@ -34,6 +37,8 @@ import com.mdmesh.core.transport.TransportManager
 import com.mdmesh.core.transport.WakeSignal
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -65,6 +70,7 @@ class CheckInService : LifecycleService() {
     @Inject lateinit var syncStatus: SyncStatus
     @Inject lateinit var dataStores: AgentDataStores
     @Inject lateinit var helperReconciler: HelperReconciler
+    @Inject lateinit var configApplier: ConfigApplier
 
     @Volatile private var started = false
     @Volatile private var interactiveUntil = 0L
@@ -107,6 +113,20 @@ class CheckInService : LifecycleService() {
             syncStatus.successes.collect {
                 val result = helperReconciler.reconcile()
                 if (result.state == "error") Log.w(TAG, "DND Helper reconciliation: ${result.error}")
+            }
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            val monitor = DndStatusMonitor(helperReconciler::policyEnabled, helperReconciler::inspect,
+                { checkNotNull(configApplier.reapplyPersisted()); Unit }, { CheckInWorker.scheduleAfterCurrent(this@CheckInService) })
+            while (true) {
+                try {
+                    monitor.check()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "DND status check failed", e)
+                }
+                delay(15_000L)
             }
         }
         val filter = IntentFilter().apply {

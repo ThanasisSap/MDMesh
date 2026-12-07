@@ -23,6 +23,8 @@ public class ConfigStatusView {
     private boolean inSync;
     private boolean supported;
     private LastCommand lastCommand;
+    /** Latest complete device-side apply for the current revision, when the agent reports it. */
+    private com.fasterxml.jackson.databind.JsonNode liveOutcomes;
     /**
      * The kiosk background image the device's configuration specifies ({@code kiosk.theme.backgroundImage} of the
      * document it is sent); null without one. Not what the device shows: the agent doesn't report that yet.

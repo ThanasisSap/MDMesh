@@ -528,7 +528,10 @@ public class AgentAdminResource {
         v.setCurrentRevision(ConfigReconciler.statusRevision(doc, tokens));
         v.setKioskBackgroundImageFrom(doc);
         DeviceState state = commandDAO.getState(deviceId);
-        if (state != null) { v.setAppliedRevision(state.getAppliedConfigRevision()); v.setAppliedAt(state.getAppliedConfigAt()); }
+        if (state != null) {
+            v.setAppliedRevision(state.getAppliedConfigRevision()); v.setAppliedAt(state.getAppliedConfigAt());
+            v.setLiveOutcomes(com.hmdm.rest.resource.support.LiveConfigOutcomes.read(state.getTelemetry(), v.getCurrentRevision()));
+        }
         boolean supported = AgentCapabilityTokens.isAllowed(DesiredConfigBuilder.CAPABILITY, tokens);
         v.setSupported(supported);
         v.setInSync(v.getCurrentRevision() != null && v.getCurrentRevision().equals(v.getAppliedRevision()));
@@ -572,7 +575,10 @@ public class AgentAdminResource {
                 s.setNeverSeen(s.getNeverSeen() + 1);
             } else if (row.getAppliedConfigRevision().equals(current)) {
                 s.setInSync(s.getInSync() + 1);
-                if (row.isLastApplyDeferred()) s.setDeferred(s.getDeferred() + 1);
+                com.fasterxml.jackson.databind.JsonNode live = com.hmdm.rest.resource.support.LiveConfigOutcomes.read(row.getTelemetry(), current);
+                boolean deferred = live == null ? row.isLastApplyDeferred() :
+                    com.hmdm.rest.resource.support.LiveConfigOutcomes.hasDeferred(live);
+                if (deferred) s.setDeferred(s.getDeferred() + 1);
             } else {
                 s.setOutOfSync(s.getOutOfSync() + 1);
             }

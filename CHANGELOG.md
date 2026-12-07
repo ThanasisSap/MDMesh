@@ -10,6 +10,10 @@ Unreleased.
 ## Unreleased
 
 Under the hood
+- Add an experimental DND Helper notification listener to evaluate Android's DND access auto-approval.
+- Show current verified permission and DND access outcomes after app installation and access changes.
+- Protect DND access with the app-control restriction while preserving kiosk and pre-existing restrictions; refresh permission results after app installation.
+- Make the DND Helper APK readable by the server's application Library uploader.
 - Reconcile DND Helper protection safely, retry temporary install failures and report missing notification policy access.
 - Show DND Helper protection and its reported status in the console for compatible Device Owner agents.
 - Store DND Helper protection per configuration and send the selected Library APK to agents that advertise DND protection support; older agents are unchanged.

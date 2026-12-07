@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  currentOutcomes,
   DEVICE_RESET_LABEL,
   DEVICE_RESET_REVISION,
   STALE_CAUSE_WINDOW_MS,
@@ -7,6 +8,22 @@ import {
   summarizeStatus,
   type ConfigStatus,
 } from './configSync';
+
+describe('live configuration outcomes', () => {
+  it('uses the live snapshot only for the assigned revision', () => {
+    const status: ConfigStatus = { configurationId: 1, currentRevision: 'a', appliedRevision: 'a', inSync: true,
+      supported: true, lastCommand: { id: 1, status: 'done', detail: '{"revision":"a","outcomes":{"dndProtection":"deferred: access_required"}}' },
+      liveOutcomes: { revision: 'a', outcomes: { dndProtection: 'applied' } } };
+    expect(currentOutcomes(status)?.outcomes.dndProtection).toBe('applied');
+    expect(summarizeStatus(status).label).toBe('In sync');
+    status.liveOutcomes = { revision: 'a', outcomes: { dndProtection: 'deferred: access_required' } };
+    expect(summarizeStatus(status).label).toBe('In sync (some settings deferred)');
+    status.liveOutcomes = { revision: 'old', outcomes: { dndProtection: 'applied' } };
+    expect(currentOutcomes(status)?.outcomes.dndProtection).toBe('deferred: access_required');
+    status.liveOutcomes = { revision: 'a', outcomes: { dndProtection: 'failed: service stopped' } };
+    expect(summarizeStatus(status).label).toBe('Apply failed');
+  });
+});
 
 // The agent reports 64 zeros when its configuration is out of date on the device: the Wi-Fi radio self-heal, storage
 // recovery, a wipe that lifted Factory reset: Block, an unsaved newer configuration, a failed re-apply (#222, #220).

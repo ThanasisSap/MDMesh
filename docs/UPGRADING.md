@@ -10,6 +10,15 @@
 
 Before you update, read the [version notes](#version-notes) for each release you are moving past.
 
+When upgrading DigiParts devices to Agent 607, DND Protection also blocks app management in Android Settings for
+the device user. This affects other apps as well as the DND Helper. Turning DND Protection off releases the
+restriction unless kiosk or a pre-existing restriction still needs it. Notification Policy Access must still be
+granted separately. Live permission and DND outcomes require the updated server and console as well as the updated agent;
+older components continue using the last configuration command result.
+
+The experimental DND Helper 1.0.5 listener requires separate Notification Access to test auto-approval. Although the
+listener does not handle notifications, Android grants the application notification access, which may be revoked separately.
+
 ## How updates work
 
 The **supervisor** offers only GitHub releases whose signed manifest verifies. On quick-start installs it also

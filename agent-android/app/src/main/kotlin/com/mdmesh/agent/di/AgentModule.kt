@@ -170,6 +170,10 @@ object AgentModule {
             },
             wiping = { wipeHold.held },
             grantLock = grantLock,
+            dndAppsControlHeld = { com.mdmesh.agent.dnd.DndAppsControl.held(context) ||
+                configured()?.dndProtection?.enabled == true },
+            externallyProtectedPackage = { pkg -> pkg == com.mdmesh.agent.admin.HelperProtection.PACKAGE &&
+                context.getSharedPreferences("helper_protection", Context.MODE_PRIVATE).getBoolean("enabled", false) },
             isLockTaskActive = { controller.isLocked(context) },
         )
     }
@@ -268,12 +272,15 @@ object AgentModule {
         dynamic: DynamicStateCollector,
         security: SecurityCollector,
         helper: com.mdmesh.agent.dnd.HelperReconciler,
+        configResults: com.mdmesh.core.config.ConfigResultStore,
+        configStore: ConfigStateStore,
     ): TelemetrySource = TelemetryAssembler(
         hardware = { deviceInfo.collect() },
         identity = { identity.collect() },
         dynamic = { dynamic.collect() },
         security = { security.collect() },
         dndHelper = { helper.inspect() },
+        configOutcomes = { configResults.read()?.takeIf { it.revision == (configStore.delivered ?: configStore.load())?.revision } },
     )
 
     // --- Command handlers (multibound). Add a command == add one @IntoSet provider. ---
@@ -335,10 +342,13 @@ object AgentModule {
         installManager: InstallManager,
         applier: ConfigApplier,
         kiosk: KioskApplier,
+        @ApplicationContext context: Context,
     ): CommandHandler =
         AppInstallHandler(
             installManager,
-            AppInstallHandler.afterInstall({ pkg -> applier.applyAfterInstall(pkg) }, kiosk),
+            AppInstallHandler.afterInstall({ pkg ->
+                if (applier.applyAfterInstall(pkg) != null) com.mdmesh.core.sync.CheckInWorker.scheduleAfterCurrent(context)
+            }, kiosk),
         )
 
     @Provides
@@ -509,16 +519,20 @@ object AgentModule {
         @ApplicationContext context: Context,
         handle: DpmHandle,
         helper: com.mdmesh.agent.dnd.HelperReconciler,
+        guard: KioskGuard,
+        controller: KioskController,
+        configResults: com.mdmesh.core.config.ConfigResultStore,
     ): ConfigApplier = ConfigApplier(registry::togglePolicies, kiosk, location::set, store,
         setPowerMode = power::set, appPermissions = appPermissions, grantLock = grantLock, userSetup = userSetup,
-        appRestrictions = AppRestrictions(context, handle), applyDndProtection = { policy ->
+        appRestrictions = AppRestrictions(context, handle), onResult = { configResults.save(it) }, applyDndProtection = { policy ->
+            com.mdmesh.agent.dnd.DndAppsControl(context, guard) { controller.isLocked(context) }.apply(policy.enabled)
             val mode = if (policy.enabled) com.mdmesh.agent.dnd.HelperPolicy.Mode.ENABLED
                 else com.mdmesh.agent.dnd.HelperPolicy.Mode.DISABLED
             val result = helper.approve(com.mdmesh.agent.dnd.HelperPolicy(mode, policy.url, policy.versionCode, policy.sha256))
             when (result.state) {
                 "error" -> com.mdmesh.proto.ConfigOutcome.failed(result.error ?: "Helper error")
                 "access_required" -> com.mdmesh.proto.ConfigOutcome.deferred("access_required")
-                "starting" -> com.mdmesh.proto.ConfigOutcome.deferred("Helper starting")
+                "starting" -> com.mdmesh.proto.ConfigOutcome.deferred("Helper starting or DND still active")
                 else -> com.mdmesh.proto.ConfigOutcome.APPLIED
             }
         })

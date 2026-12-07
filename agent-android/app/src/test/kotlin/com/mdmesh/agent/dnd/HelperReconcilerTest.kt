@@ -145,12 +145,22 @@ class HelperReconcilerTest {
         assertEquals("enabled", HelperReconciler(context, fake).inspect().state)
     }
 
+    @Test fun `enabled helper remains deferred while DND is still active`() = runTest {
+        fake.filter = android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        val reconciler = HelperReconciler(context, fake)
+        assertEquals("starting", reconciler.approve(policy).state)
+        assertEquals("starting", reconciler.inspect().state)
+        fake.filter = android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+        assertEquals("enabled", reconciler.reconcile().state)
+    }
+
     private class FakePlatform : HelperPlatform {
         var version: Long? = null
         var sameSigner = true
         var protected = false
         var enabled = false
         var access = true
+        var filter = android.app.NotificationManager.INTERRUPTION_FILTER_ALL
         var helperError: String? = null
         var downloads = 0
         var removals = 0
@@ -186,6 +196,7 @@ class HelperReconcilerTest {
                 putBoolean("enabled", enabled)
                 putBoolean("service_running", enabled)
                 putBoolean("policy_access", access)
+                putInt("interruption_filter", filter)
                 putString("error", helperError)
             }
         }

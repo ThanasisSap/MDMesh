@@ -8,6 +8,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.mdmesh.core.config.ConfigApplier
 import com.mdmesh.core.kiosk.KioskApplier
 import com.mdmesh.core.store.AgentDataStores
@@ -52,8 +53,12 @@ class ConfigReapplyWorker @AssistedInject constructor(
             "kiosk return" to suspend { kiosk.returnToKiosk(); null },
             "stale volume lock" to suspend { kiosk.releaseStaleVolumeLock(); null },
             "config re-apply" to suspend { applier.reapplyPersisted()?.let(ReapplySteps::failedOutcomes) },
+            "installed app permissions" to suspend {
+                inputData.getString(PACKAGE)?.let { applier.applyAfterInstall(it)?.let(ReapplySteps::failedOutcomes) }
+            },
         )
         if (failures.isNotEmpty()) Log.w(TAG, "re-apply failed in part: $failures")
+        if (inputData.getString(PACKAGE) != null) CheckInWorker.scheduleAfterCurrent(applicationContext)
         return Result.success() // never retry-storm: the next check-in reconciles anyway
     }
 
@@ -61,9 +66,18 @@ class ConfigReapplyWorker @AssistedInject constructor(
         private const val TAG = "ConfigReapplyWorker"
         internal const val UNIQUE_NAME = "config-reapply"
         internal const val AFTER_HOLD_NAME = "config-reapply-after-hold"
+        private const val PACKAGE = "installedPackage"
 
         /** A re-apply unless one is waiting or running: for boot and self-update, which a running one already sees. */
         fun scheduleNow(context: Context) = enqueue(context, UNIQUE_NAME, ExistingWorkPolicy.KEEP)
+
+        fun scheduleAfterPackageChange(context: Context, packageName: String) {
+            val work = OneTimeWorkRequestBuilder<ConfigReapplyWorker>()
+                .setInputData(workDataOf(PACKAGE to packageName)).build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "config-reapply-package-$packageName", ExistingWorkPolicy.APPEND_OR_REPLACE, work,
+            )
+        }
 
         /**
          * The re-apply for a wipe hold that ended, and for a kiosk's wait for the setup wizard that ended
