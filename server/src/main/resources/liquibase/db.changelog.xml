@@ -3362,4 +3362,11 @@
         ]]></sql>
         <rollback>DROP TABLE digipartsEnrollmentActive; DROP TABLE digipartsEnrollmentApk;</rollback>
     </changeSet>
+    <changeSet id="26.12.08-device-event-id" author="mdmesh" context="common">
+        <comment>Optional agent event IDs make retrying new-Agent event batches idempotent while older Agents remain valid.</comment>
+        <sql>ALTER TABLE device_event ADD COLUMN eventId VARCHAR(36);
+            CREATE UNIQUE INDEX device_event_device_eventid_uq ON device_event (deviceNumber, eventId);</sql>
+        <rollback>DROP INDEX device_event_device_eventid_uq;
+            ALTER TABLE device_event DROP COLUMN eventId;</rollback>
+    </changeSet>
 </databaseChangeLog>

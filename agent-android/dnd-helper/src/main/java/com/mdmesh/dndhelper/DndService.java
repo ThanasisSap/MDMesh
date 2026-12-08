@@ -57,6 +57,9 @@ public final class DndService extends Service {
                         || message.startsWith("Attempts exhausted")
                         || message.startsWith("Notification Policy Access missing")) HelperState.error(DndService.this, message);
             }
+            @Override public void onPolicyEnforced() {
+                AgentEventRelay.report(DndService.this, "policyEnforced", NotificationManager.INTERRUPTION_FILTER_ALL);
+            }
         });
         IntentFilter filter = new IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);

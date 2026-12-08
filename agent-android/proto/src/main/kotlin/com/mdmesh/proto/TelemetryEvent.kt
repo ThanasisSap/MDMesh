@@ -8,6 +8,8 @@ data class TelemetryEventDto(
     val type: String,
     val ts: Long,
     val detail: String? = null,
+    /** Optional for wire compatibility with Agents predating idempotent event ingestion. */
+    val eventId: String? = null,
 )
 
 /** Open registry of event types. */
@@ -33,4 +35,23 @@ object EventType {
 
     /** The buffer was full, so older events were dropped; the detail starts with how many. */
     const val EVENTS_DROPPED = "eventsDropped"
+    const val AIRPLANE_ENABLED = "airplane.enabled"
+    const val AIRPLANE_DISABLED = "airplane.disabled"
+    const val DND_ENABLED = "dnd.enabled"
+    const val DND_DISABLED = "dnd.disabled"
+    const val DND_POLICY_ENFORCED = "dnd.policyEnforced"
+    const val DND_ACCESS_GRANTED = "dndHelper.accessGranted"
+    const val DND_ACCESS_REVOKED = "dndHelper.accessRevoked"
+    const val WIFI_ENABLED = "wifi.enabled"
+    const val WIFI_DISABLED = "wifi.disabled"
+    const val BLUETOOTH_ENABLED = "bluetooth.enabled"
+    const val BLUETOOTH_DISABLED = "bluetooth.disabled"
+    const val LOCATION_ENABLED = "location.enabled"
+    const val LOCATION_DISABLED = "location.disabled"
+    const val MOBILE_DATA_ENABLED = "mobileData.enabled"
+    const val MOBILE_DATA_DISABLED = "mobileData.disabled"
+    const val APP_BLOCKED = "app.blocked"
+    const val APP_UNBLOCKED = "app.unblocked"
+    const val APP_HIDDEN = "app.hidden"
+    const val APP_UNHIDDEN = "app.unhidden"
 }

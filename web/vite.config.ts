@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -14,8 +15,12 @@ export default defineConfig(({ mode }) => {
   // The server is session-cookie based (JSESSIONID), so cookies must be forwarded. /agent/ws is a WebSocket.
   const route = (ws = false) => ({ target, changeOrigin: true, cookieDomainRewrite: '', ws });
 
+  const consoleBuild = { id: randomUUID(), version: env.VITE_APP_VERSION || 'dev' };
   return {
-    plugins: [react(), changelogNotes(env.VITE_APP_VERSION), licences()],
+    define: { __CONSOLE_BUILD__: JSON.stringify(consoleBuild) },
+    plugins: [{ name: 'console-build', generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'console-build.json', source: JSON.stringify(consoleBuild) });
+    } }, react(), changelogNotes(env.VITE_APP_VERSION), licences()],
     resolve: {
       // The public surface extensions import (web/src/sdk), and what their tests import; tsconfig.app.json maps the
       // same names for the compiler. Exact matches, so `@mdmesh/console/<anything else>` resolves to nothing.

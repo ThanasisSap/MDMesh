@@ -12,11 +12,14 @@ import android.view.accessibility.AccessibilityManager
 import android.accessibilityservice.AccessibilityServiceInfo
 import com.mdmesh.policy.wifi.DpmHandle
 import com.mdmesh.proto.ConfigOutcome
+import com.mdmesh.core.telemetry.EventSink
+import com.mdmesh.proto.EventType
 
 /** Applies and journals only restrictions made by this agent, including interrupted writes. */
 class AppRestrictions(
     private val context: Context,
     private val handle: DpmHandle,
+    private val events: EventSink? = null,
     private val protectedPackage: ((String) -> Boolean)? = null,
 ) {
     private val prefs = context.getSharedPreferences("mdm_app_restrictions", Context.MODE_PRIVATE)
@@ -73,15 +76,19 @@ class AppRestrictions(
     ): String {
         val dpm = handle.dpm
         val admin = handle.admin
+        val wasBlocked = pkg in blocks && dpm.isPackageSuspended(admin, pkg)
+        val wasHidden = pkg in hides && dpm.isApplicationHidden(admin, pkg)
         if (pkg in hides && wanted != "hide") {
             dpm.setApplicationHidden(admin, pkg, false)
             check(!dpm.isApplicationHidden(admin, pkg)) { "could not unhide" }
+            if (wasHidden) events?.record(EventType.APP_UNHIDDEN, pkg)
             hides.remove(pkg)
             save(blocks, hides)
         }
         if (pkg in blocks && wanted != "block") {
             check(dpm.setPackagesSuspended(admin, arrayOf(pkg), false).isEmpty()) { "could not unblock" }
             check(!dpm.isPackageSuspended(admin, pkg)) { "unblock not applied" }
+            if (wasBlocked) events?.record(EventType.APP_UNBLOCKED, pkg)
             blocks.remove(pkg)
             save(blocks, hides)
         }
@@ -95,6 +102,7 @@ class AppRestrictions(
                 }
                 check(dpm.setPackagesSuspended(admin, arrayOf(pkg), true).isEmpty()) { "could not block" }
                 check(dpm.isPackageSuspended(admin, pkg)) { "block not applied" }
+                if (!wasBlocked) events?.record(EventType.APP_BLOCKED, pkg)
             }
             "hide" -> {
                 if (pkg !in hides) {
@@ -104,6 +112,7 @@ class AppRestrictions(
                 }
                 dpm.setApplicationHidden(admin, pkg, true)
                 check(dpm.isApplicationHidden(admin, pkg)) { "hide not applied" }
+                if (!wasHidden) events?.record(EventType.APP_HIDDEN, pkg)
             }
         }
         return ConfigOutcome.APPLIED

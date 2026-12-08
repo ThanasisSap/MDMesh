@@ -90,6 +90,7 @@ public class AgentResource {
     private static final int MAX_EVENT_DETAIL_CHARS = 4000;
     /** device_event.type is VARCHAR(64); the agent's types are short names. */
     private static final Pattern EVENT_TYPE = Pattern.compile("^[A-Za-z0-9._-]{1,64}$");
+    private static final Pattern EVENT_ID = Pattern.compile("(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$");
     /** devices.hardwareid is VARCHAR(128). */
     private static final int MAX_HARDWARE_ID_CHARS = 128;
     /** device_state's androidRelease, agentVersion and powerMode columns. */
@@ -669,9 +670,9 @@ public class AgentResource {
                 if (AgentCommandDAO.KIOSK_RETURN.equals(row.getType())) {
                     // Timeline keeps the device timestamp. The durable proof is ordered by the server-owned kiosk
                     // generation, so device clock skew cannot make it override a later kiosk command.
-                    commandDAO.recordKioskReturn(deviceNumber, row.getTs(), row.getDetail());
+                    commandDAO.recordKioskReturn(deviceNumber, row.getTs(), row.getDetail(), row.getEventId());
                 } else {
-                    commandDAO.insertEvent(deviceNumber, row.getType(), row.getTs(), row.getDetail());
+                    commandDAO.insertEvent(deviceNumber, row.getType(), row.getTs(), row.getDetail(), row.getEventId());
                 }
             } catch (PersistenceException ex) {
                 if (!isDataError(ex)) {
@@ -698,6 +699,7 @@ public class AgentResource {
         row.setType(e.getType());
         row.setTs(e.getTs() == null ? System.currentTimeMillis() : e.getTs());
         row.setDetail(withoutNul(detail));
+        row.setEventId(e.getEventId() != null && EVENT_ID.matcher(e.getEventId()).matches() ? e.getEventId() : null);
         return row;
     }
 

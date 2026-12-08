@@ -33,7 +33,7 @@ const STRONG_EDGES: Array<[what: string, file: string, selector: string, token: 
 
 /** The declarations of the rule that starts with exactly `selector` on its own line. */
 function rule(file: string, selector: string): string {
-  const css = readFileSync(resolve(SRC, file), 'utf8');
+  const css = readFileSync(resolve(SRC, file), 'utf8').replace(/\r\n/g, '\n');
   const lines = css.split('\n');
   const at = lines.findIndex((l) => l === selector);
   if (at < 0) throw new Error(`${file}: no rule "${selector}"`);
@@ -82,7 +82,7 @@ describe('edges that stay soft by design', () => {
     expect(Object.keys(files).length).toBeGreaterThan(20);
     // ui/Input keeps the deprecated native path for extensions (`native` / `multiple`, until 0.6.0); core uses neither.
     const native = Object.entries(files)
-      .filter(([f]) => !f.includes('.test.') && !f.endsWith('/ui/Input.tsx'))
+      .filter(([f]) => !f.includes('.test.') && !f.replace(/\\/g, '/').endsWith('/ui/Input.tsx'))
       .flatMap(([f, src]) => [...src.matchAll(/<select\b[^>]*>|<(?:Labelled)?Select\b[^>]*\b(?:native|multiple)\b/g)].map(() => f));
     expect(native).toEqual([]);
   });

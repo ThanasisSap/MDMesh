@@ -9,6 +9,7 @@ final class RetryCycle {
         void postDelayed(Runnable task, long delay);
         void cancel(Runnable task);
         void log(String message);
+        default void onPolicyEnforced() { }
     }
 
     static final int ALL = 1;
@@ -90,7 +91,10 @@ final class RetryCycle {
         if (!running) return;
         int result = latestFilter = environment.filter();
         environment.log("Attempt " + attempts + " result=" + result);
-        if (result == ALL) finish("DND off", result);
+        if (result == ALL) {
+            environment.onPolicyEnforced();
+            finish("DND off", result);
+        }
         else if (!active(result)) finish("Unknown filter", result);
         else if (attempts >= MAX_ATTEMPTS) finish("Attempts exhausted", result);
         else attempt();

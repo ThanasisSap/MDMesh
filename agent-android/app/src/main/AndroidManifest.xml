@@ -11,6 +11,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <permission android:name="com.mdmesh.agent.permission.REPORT_DEVICE_EVENT" android:protectionLevel="signature" />
+
+    <uses-permission android:name="com.mdmesh.agent.permission.REPORT_DEVICE_EVENT" />
     <uses-permission android:name="com.mdmesh.dndhelper.permission.CONTROL" />
     <!-- Minimal permission set. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -31,6 +34,8 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Normal permission (granted on install/update): the wifiRadio policy's setWifiEnabled. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -206,6 +211,16 @@
         <receiver
             android:name=".service.KeepAliveReceiver"
             android:exported="false" />
+
+        <!-- Signed broadcast bridge for observed DND Helper state; no notification content crosses this boundary. -->
+        <receiver
+            android:name=".service.HelperEventReceiver"
+            android:exported="true"
+            android:permission="com.mdmesh.agent.permission.REPORT_DEVICE_EVENT">
+            <intent-filter>
+                <action android:name="com.mdmesh.agent.action.HELPER_EVENT" />
+            </intent-filter>
+        </receiver>
 
         <!-- WorkManager is initialized on-demand via Hilt (MdmApplication is a
              Configuration.Provider), so disable the default auto-initializer. -->

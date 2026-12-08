@@ -87,6 +87,25 @@ export const EVENT_LABELS: Record<string, string> = {
   storageRecovered: 'Storage recovered',
   configReapplyFailed: 'Config re-apply failed',
   eventsDropped: 'Events dropped',
+  'airplane.enabled': 'activity.event.airplane.enabled',
+  'airplane.disabled': 'activity.event.airplane.disabled',
+  'dnd.enabled': 'activity.event.dnd.enabled',
+  'dnd.disabled': 'activity.event.dnd.disabled',
+  'dnd.policyEnforced': 'activity.event.dnd.policyEnforced',
+  'dndHelper.accessGranted': 'activity.event.dndHelper.accessGranted',
+  'dndHelper.accessRevoked': 'activity.event.dndHelper.accessRevoked',
+  'wifi.enabled': 'activity.event.wifi.enabled',
+  'wifi.disabled': 'activity.event.wifi.disabled',
+  'bluetooth.enabled': 'activity.event.bluetooth.enabled',
+  'bluetooth.disabled': 'activity.event.bluetooth.disabled',
+  'location.enabled': 'activity.event.location.enabled',
+  'location.disabled': 'activity.event.location.disabled',
+  'mobileData.enabled': 'activity.event.mobileData.enabled',
+  'mobileData.disabled': 'activity.event.mobileData.disabled',
+  'app.blocked': 'activity.event.app.blocked',
+  'app.unblocked': 'activity.event.app.unblocked',
+  'app.hidden': 'activity.event.app.hidden',
+  'app.unhidden': 'activity.event.app.unhidden',
 };
 
 /** The same events as a verb phrase after the device name ("KIOSK-FRONT booted"), the v0.3 console's Dashboard wording. */
@@ -106,6 +125,25 @@ export const EVENT_VERBS: Record<string, string> = {
   storageRecovered: 'recovered damaged storage',
   configReapplyFailed: 'failed to re-apply its configuration',
   eventsDropped: 'dropped events it could not send',
+  'airplane.enabled': 'activity.event.verb.airplane.enabled',
+  'airplane.disabled': 'activity.event.verb.airplane.disabled',
+  'dnd.enabled': 'activity.event.verb.dnd.enabled',
+  'dnd.disabled': 'activity.event.verb.dnd.disabled',
+  'dnd.policyEnforced': 'activity.event.verb.dnd.policyEnforced',
+  'dndHelper.accessGranted': 'activity.event.verb.dndHelper.accessGranted',
+  'dndHelper.accessRevoked': 'activity.event.verb.dndHelper.accessRevoked',
+  'wifi.enabled': 'activity.event.verb.wifi.enabled',
+  'wifi.disabled': 'activity.event.verb.wifi.disabled',
+  'bluetooth.enabled': 'activity.event.verb.bluetooth.enabled',
+  'bluetooth.disabled': 'activity.event.verb.bluetooth.disabled',
+  'location.enabled': 'activity.event.verb.location.enabled',
+  'location.disabled': 'activity.event.verb.location.disabled',
+  'mobileData.enabled': 'activity.event.verb.mobileData.enabled',
+  'mobileData.disabled': 'activity.event.verb.mobileData.disabled',
+  'app.blocked': 'activity.event.verb.app.blocked',
+  'app.unblocked': 'activity.event.verb.app.unblocked',
+  'app.hidden': 'activity.event.verb.app.hidden',
+  'app.unhidden': 'activity.event.verb.app.unhidden',
 };
 
 /** A commandResult event's detail is "<commandId>:<status>" (agent CheckInCoordinator); null for anything else. */
@@ -156,6 +194,10 @@ export function eventDetail(
     }
     case 'appInstalled':
     case 'appUninstalled':
+    case 'app.blocked':
+    case 'app.unblocked':
+    case 'app.hidden':
+    case 'app.unhidden':
       return raw && (appNames?.[raw] ?? raw);
     case 'kioskExit':
     case 'kioskReturn':

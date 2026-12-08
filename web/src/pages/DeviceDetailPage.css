@@ -169,11 +169,11 @@
 }
 .v2 .v2-device-cfg__text {
   max-width: 68ch;
-  color: var(--text-2);
+  color: var(--secondary);
 }
 .v2 .v2-device-cfg__text strong {
   font-weight: var(--weight-medium);
-  color: var(--text);
+  color: var(--ink);
 }
 .v2 .v2-device-cfg__outcomes {
   list-style: none;
@@ -370,7 +370,7 @@
   color: var(--secondary);
 }
 .v2 .v2-device-target strong {
-  color: var(--text);
+  color: var(--ink);
   font-family: var(--font-mono);
   font-weight: var(--weight-medium);
 }
@@ -381,6 +381,39 @@
 }
 
 /* ---- commands / events (Activity) ---- */
+.v2 .v2-device-event-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4) var(--space-1);
+  color: var(--secondary);
+  font-size: var(--text-meta);
+}
+
+.v2 .v2-device-event-filters label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.v2 .v2-device-event-filters select,
+.v2 .v2-device-event-filters input {
+  min-height: 32px;
+  max-width: 190px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-2);
+  color: var(--ink);
+  background: var(--panel);
+  font: inherit;
+}
+
+.v2 .v2-device-event-more {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3) var(--space-4);
+}
+
 .v2 .v2-device-meta {
   font-size: var(--text-meta);
   line-height: var(--lh-meta);
@@ -497,7 +530,7 @@
   min-height: var(--row);
   padding: var(--space-1) var(--space-3);
   border-top: var(--hairline) solid var(--line-soft);
-  background: var(--surface);
+  background: var(--panel);
   cursor: pointer;
   transition: background-color var(--dur-micro) var(--ease);
 }
@@ -523,7 +556,7 @@
   justify-content: center;
   background: var(--surface-2);
   font-weight: var(--weight-medium);
-  color: var(--text-2);
+  color: var(--secondary);
 }
 .v2 .v2-device-kiosk__meta {
   flex: 1 1 auto;

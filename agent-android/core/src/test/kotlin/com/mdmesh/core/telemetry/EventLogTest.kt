@@ -29,6 +29,21 @@ class EventLogTest {
         assertEquals(list, EventLog.decode(EventLog.encode(list)))
     }
 
+    @Test fun `offline events keep timestamp and id across failed delivery and replay`() {
+        val store = FakeStore()
+        val log = EventLog(store)
+        log.recordAt("wifi.disabled", 123456L)
+        val first = log.drain().single()
+        assertEquals(123456L, first.ts)
+        assertTrue(first.eventId != null)
+        log.restore(listOf(first))
+        val replay = EventLog(store).drain().single()
+        assertEquals(first.eventId, replay.eventId)
+        assertEquals(first.ts, replay.ts)
+        EventLog(store).delivered(1)
+        assertTrue(EventLog(store).drain().isEmpty())
+    }
+
     private fun events(range: IntRange) = range.map { TelemetryEventDto("e", it.toLong()) }
 
     /** Successful check-ins until nothing is left. */

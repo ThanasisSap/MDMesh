@@ -10,6 +10,7 @@ public class DeviceEvent implements Serializable {
     private String type;
     private Long ts;
     private String detail;
+    private String eventId;
 
     public Long getId() { return id; }
     public void setId(Long v) { this.id = v; }
@@ -21,4 +22,6 @@ public class DeviceEvent implements Serializable {
     public void setTs(Long v) { this.ts = v; }
     public String getDetail() { return detail; }
     public void setDetail(String v) { this.detail = v; }
+    public String getEventId() { return eventId; }
+    public void setEventId(String v) { this.eventId = v; }
 }

@@ -7,6 +7,8 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import androidx.test.core.app.ApplicationProvider
 import com.mdmesh.policy.wifi.DpmHandle
+import com.mdmesh.core.telemetry.EventSink
+import com.mdmesh.proto.TelemetryEventDto
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,6 +30,28 @@ class AppRestrictionsTest {
     @Before fun setup() {
         context.getSharedPreferences("mdm_app_restrictions", 0).edit().clear().commit()
         shadowOf(dpm).setDeviceOwner(admin)
+    }
+
+    @Test fun `restriction action events report only confirmed state transitions`() {
+        val pkg = "com.google.android.youtube"
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = pkg
+            applicationInfo = ApplicationInfo().apply { packageName = pkg }
+        })
+        val recorded = mutableListOf<String>()
+        val sink = object : EventSink {
+            override fun record(type: String, detail: String?) { recorded += "$type:$detail" }
+            override fun drain(max: Int) = emptyList<TelemetryEventDto>()
+            override fun restore(events: List<TelemetryEventDto>) = Unit
+        }
+        val controller = AppRestrictions(context, DpmHandle(dpm, admin), events = sink)
+        controller.apply(mapOf(pkg to "block"))
+        controller.apply(mapOf(pkg to "block"))
+        controller.apply(mapOf(pkg to "hide"))
+        controller.apply(emptyMap())
+        assertEquals(listOf(
+            "app.blocked:$pkg", "app.unblocked:$pkg", "app.hidden:$pkg", "app.unhidden:$pkg",
+        ), recorded)
     }
 
     @Test fun `agent and system UI cannot be restricted`() {

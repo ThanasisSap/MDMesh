@@ -524,12 +524,13 @@ object AgentModule {
         @ApplicationContext context: Context,
         handle: DpmHandle,
         helper: com.mdmesh.agent.dnd.HelperReconciler,
+        events: com.mdmesh.core.telemetry.EventLog,
         guard: KioskGuard,
         controller: KioskController,
         configResults: com.mdmesh.core.config.ConfigResultStore,
     ): ConfigApplier = ConfigApplier(registry::togglePolicies, kiosk, location::set, store,
         setPowerMode = power::set, appPermissions = appPermissions, grantLock = grantLock, userSetup = userSetup,
-        appRestrictions = AppRestrictions(context, handle), onResult = { configResults.save(it) }, applyDndProtection = { policy ->
+        appRestrictions = AppRestrictions(context, handle, events = events), onResult = { configResults.save(it) }, applyDndProtection = { policy ->
             com.mdmesh.agent.dnd.DndAppsControl(context, guard) { controller.isLocked(context) }.apply(policy.enabled)
             val mode = if (policy.enabled) com.mdmesh.agent.dnd.HelperPolicy.Mode.ENABLED
                 else com.mdmesh.agent.dnd.HelperPolicy.Mode.DISABLED

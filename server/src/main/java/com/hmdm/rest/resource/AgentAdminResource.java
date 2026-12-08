@@ -627,6 +627,8 @@ public class AgentAdminResource {
     @Produces(MediaType.APPLICATION_JSON)
     public Response listEvents(@PathParam("deviceId") String deviceId,
                                @QueryParam("since") Long since,
+                               @QueryParam("beforeTs") Long beforeTs,
+                               @QueryParam("beforeId") Long beforeId,
                                @QueryParam("limit") Integer limit) {
         Optional<Integer> customerId = SecurityContext.get().getCurrentCustomerId();
         if (!customerId.isPresent()) {
@@ -640,8 +642,14 @@ public class AgentAdminResource {
             return Response.PERMISSION_DENIED();
         }
         long sinceMillis = since == null ? 0L : since;
-        int cap = limit == null ? 200 : Math.min(limit, 500);
-        return Response.OK(commandDAO.listEvents(deviceId, sinceMillis, cap));
+        int cap = limit == null ? 200 : Math.max(1, Math.min(limit, 500));
+        return Response.OK(beforeTs == null ? commandDAO.listEvents(deviceId, sinceMillis, cap)
+                : commandDAO.listEvents(deviceId, sinceMillis, beforeTs, beforeId, cap));
+    }
+
+    /** Kept for existing resource tests/callers; the route itself binds the additive cursor parameters above. */
+    public Response listEvents(String deviceId, Long since, Integer limit) {
+        return listEvents(deviceId, since, null, null, limit);
     }
 
     // =================================================================================================================

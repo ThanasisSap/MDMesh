@@ -1,6 +1,9 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { activityMessages } from '../data/activityMessages';
+import { useIntl, FormattedMessage } from 'react-intl';
 import type { CommandHistoryItem } from '../api/commands';
 import type { DeviceEvent } from '../api/events';
+import { getEvents } from '../api/events';
 import type { LocationFix } from '../api/deviceLocations';
 import type { TelemetrySnapshot } from '../api/telemetry';
 import { DO_NOT_TRACK_HINT } from '../api/locationTracking';
@@ -9,6 +12,7 @@ import {
   ActivityList,
   ActivityRow,
   Button,
+  Select,
   Callout,
   Card,
   CardHeader,
@@ -69,7 +73,7 @@ type Section = 'hardware' | 'dynamic' | 'security' | 'identity' | 'dndHelper' | 
 type Snap = Record<Section, Record<string, unknown>>;
 
 interface RowSpec {
-  label: string;
+  label: ReactNode;
   /** Keys this row reads (consumed, so they don't reappear under Other). */
   keys: Array<[Section, string]>;
   render: (s: Snap) => ReactNode | undefined;
@@ -212,13 +216,13 @@ const GROUPS: Array<{ title: string; rows: RowSpec[] }> = [
   {
     title: 'DND Helper',
     rows: [
-      { label: 'Status', keys: [['dndHelper', 'state']], render: (s) => str(s.dndHelper.state) },
-      { label: 'Version', keys: [['dndHelper', 'version']], render: (s) => str(s.dndHelper.version) },
-      { label: 'Version code', keys: [['dndHelper', 'versionCode']], render: (s) => str(s.dndHelper.versionCode) },
-      { label: 'Notification Policy Access', keys: [['dndHelper', 'policyAccess']], render: (s) => yesNo(s.dndHelper.policyAccess, 'Granted', 'Required') },
-      { label: 'Service running', keys: [['dndHelper', 'serviceRunning']], render: (s) => yesNo(s.dndHelper.serviceRunning) },
-      { label: 'Enabled', keys: [['dndHelper', 'enabled']], render: (s) => yesNo(s.dndHelper.enabled) },
-      { label: 'Error', keys: [['dndHelper', 'error']], render: (s) => str(s.dndHelper.error) },
+      { label: <FormattedMessage id="activity.helper.status" defaultMessage="Status" />, keys: [['dndHelper', 'state']], render: (s) => str(s.dndHelper.state) },
+      { label: <FormattedMessage id="activity.helper.version" defaultMessage="Version" />, keys: [['dndHelper', 'version']], render: (s) => str(s.dndHelper.version) },
+      { label: <FormattedMessage id="activity.helper.versionCode" defaultMessage="Version code" />, keys: [['dndHelper', 'versionCode']], render: (s) => str(s.dndHelper.versionCode) },
+      { label: <FormattedMessage id="activity.helper.policyAccess" defaultMessage="Notification Policy Access" />, keys: [['dndHelper', 'policyAccess']], render: (s) => yesNo(s.dndHelper.policyAccess, 'Granted', 'Required') },
+      { label: <FormattedMessage id="activity.helper.serviceRunning" defaultMessage="Service running" />, keys: [['dndHelper', 'serviceRunning']], render: (s) => yesNo(s.dndHelper.serviceRunning) },
+      { label: <FormattedMessage id="activity.helper.enabled" defaultMessage="Enabled" />, keys: [['dndHelper', 'enabled']], render: (s) => yesNo(s.dndHelper.enabled) },
+      { label: <FormattedMessage id="activity.helper.error" defaultMessage="Error" />, keys: [['dndHelper', 'error']], render: (s) => str(s.dndHelper.error) },
     ],
   },
   {
@@ -260,7 +264,7 @@ function telemetryGroups(t: TelemetrySnapshot): Array<{ title: string; items: Ke
       r.keys.forEach(([sec, k]) => used.add(`${sec}.${k}`));
       if (!present) continue;
       const v = r.render(s);
-      items.push({ key: r.label, label: r.label, value: v ?? DASH, mono: r.mono && v != null });
+      items.push({ key: r.keys.map(([sec, key]) => `${sec}.${key}`).join(), label: r.label, value: v ?? DASH, mono: r.mono && v != null });
     }
     if (items.length) out.push({ title: g.title, items });
   }
@@ -364,7 +368,29 @@ export function EventIcon({ type }: { type: string }) {
     case 'commandResult':
       return <IconControl size={15} />;
     case 'connectivityChange':
+    case 'wifi.enabled':
+    case 'wifi.disabled':
+    case 'airplane.enabled':
+    case 'airplane.disabled':
+    case 'mobileData.enabled':
+    case 'mobileData.disabled':
       return <IconNetwork size={15} />;
+    case 'bluetooth.enabled':
+    case 'bluetooth.disabled':
+      return <IconControl size={15} />;
+    case 'location.enabled':
+    case 'location.disabled':
+      return <IconPin size={15} />;
+    case 'dnd.enabled':
+    case 'dnd.disabled':
+    case 'dnd.policyEnforced':
+    case 'dndHelper.accessGranted':
+    case 'dndHelper.accessRevoked':
+    case 'app.blocked':
+    case 'app.unblocked':
+    case 'app.hidden':
+    case 'app.unhidden':
+      return <IconControl size={15} />;
     case 'lowBattery':
       return <IconBattery size={15} />;
     case 'enrolled':
@@ -387,12 +413,14 @@ export function EventIcon({ type }: { type: string }) {
 }
 
 export function ActivityTab({
+  deviceId,
   events,
   eventsLoaded,
   commands,
   commandsLoaded,
   now,
 }: {
+  deviceId: string | number;
   events: DeviceEvent[];
   eventsLoaded: boolean;
   commands: CommandHistoryItem[];
@@ -400,6 +428,49 @@ export function ActivityTab({
   now: number;
 }) {
   const titleId = useId();
+  const intl = useIntl();
+  const generation = useRef(0);
+  const [older, setOlder] = useState<DeviceEvent[]>([]);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState(false);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [typeFilter, setTypeFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  useEffect(() => {
+    generation.current++; setOlder([]); setHasOlder(events.length >= 200);
+    setLoadingOlder(false); setOlderError(false);
+    return () => { generation.current++; };
+  }, [deviceId]);
+  useEffect(() => { setHasOlder(events.length >= 200); }, [events.length]);
+  const allEvents = Array.from(new Map([...events, ...older].map((event) => [event.id, event])).values())
+    .sort((a, b) => b.ts - a.ts || b.id - a.id);
+  const from = fromDate ? new Date(`${fromDate}T00:00:00`).getTime() : Number.NEGATIVE_INFINITY;
+  const until = toDate ? new Date(new Date(`${toDate}T00:00:00`).setDate(new Date(`${toDate}T00:00:00`).getDate() + 1)).getTime() : Number.POSITIVE_INFINITY;
+  const filteredEvents = allEvents.filter((event) =>
+    (!typeFilter || event.type === typeFilter) && event.ts >= from && event.ts < until,
+  );
+  const labelFor = (type: string) => {
+    const label = EVENT_LABELS[type] ?? type;
+    return label.startsWith('activity.event.') ? intl.formatMessage(activityMessages[label]) : label;
+  };
+  const loadOlder = async () => {
+    const cursor = allEvents[allEvents.length - 1];
+    if (!cursor || loadingOlder) return;
+    const request = generation.current;
+    setLoadingOlder(true);
+    setOlderError(false);
+    try {
+      const page = await getEvents(deviceId, { limit: 200, before: { ts: cursor.ts, id: cursor.id } });
+      if (request !== generation.current) return;
+      setOlder((previous) => [...previous, ...page]);
+      setHasOlder(page.length === 200);
+    } catch {
+      if (request === generation.current) setOlderError(true);
+    } finally {
+      if (request === generation.current) setLoadingOlder(false);
+    }
+  };
   return (
     <>
       <Card padding="list" clip aria-labelledby={titleId}>
@@ -407,26 +478,40 @@ export function ActivityTab({
           inset
           title="Events"
           titleId={titleId}
-          actions={events.length ? <span className="v2-device-meta">{events.length} event{events.length === 1 ? '' : 's'}</span> : null}
+          actions={allEvents.length ? <span className="v2-device-meta">{allEvents.length} event{allEvents.length === 1 ? '' : 's'}</span> : null}
         />
         {!eventsLoaded && !events.length ? (
           <SkeletonRows compact count={4} label="Loading events" />
-        ) : events.length ? (
-          <ActivityList aria-label="Device events">
-            {events.map((e) => {
+        ) : allEvents.length ? (
+          <>
+          <div className="v2-device-event-filters" aria-label={intl.formatMessage(activityMessages['activity.events.filter'])}>
+            <label>{intl.formatMessage(activityMessages['activity.events.type'])} <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+              <option value="">{intl.formatMessage(activityMessages['activity.events.allTypes'])}</option>
+              {Object.keys(EVENT_LABELS).map((type) => <option key={type} value={type}>{labelFor(type)}</option>)}
+            </Select></label>
+            <label>{intl.formatMessage(activityMessages['activity.events.from'])} <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} /></label>
+            <label>{intl.formatMessage(activityMessages['activity.events.to'])} <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} /></label>
+          </div>
+          <ActivityList aria-label={intl.formatMessage(activityMessages['activity.events.deviceEvents'])}>
+            {filteredEvents.map((e) => {
               const detail = eventDetail(e, { commands });
               return (
                 <ActivityRow
                   key={e.id}
                   icon={<EventIcon type={e.type} />}
                   tone={eventTone(e.type)}
-                  who={EVENT_LABELS[e.type] ?? e.type}
+                  who={labelFor(e.type)}
                   what={detail ? <span className="v2-device-evdetail">{detail}</span> : ''}
-                  when={<RelativeTime value={e.ts} />}
+                  when={<span><RelativeTime value={e.ts} /> · <time dateTime={new Date(e.ts).toISOString()}>{fmtDateTime(e.ts)}</time></span>}
                 />
               );
             })}
           </ActivityList>
+          {olderError && <p role="alert">{intl.formatMessage({ id: 'activity.events.loadFailed', defaultMessage: 'Could not load older events. Try again.' })}</p>}
+          {hasOlder && <div className="v2-device-event-more"><Button size="sm" disabled={loadingOlder} onClick={() => void loadOlder()}>
+            {loadingOlder ? intl.formatMessage(activityMessages['activity.events.loadingOlder']) : intl.formatMessage(activityMessages['activity.events.loadOlder'])}
+          </Button></div>}
+          </>
         ) : (
           <div className="v2-device-cmds__empty">
             <EmptyState bare icon={<IconHistory />} title="No events yet">

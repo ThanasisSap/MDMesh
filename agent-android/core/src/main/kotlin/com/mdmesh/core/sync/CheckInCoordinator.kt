@@ -257,7 +257,7 @@ class CheckInCoordinator @Inject constructor(
         eventSink.delivered(data.eventsAccepted)
         // A server that says how many events it took (protocol 1.12) takes up to the whole buffer; one that doesn't (an
         // older one, or after a rollback) keeps only the first 100.
-        eventBatch = if (data.eventsAccepted != null) EventLog.CAP else EventLog.OLD_SERVER_EVENTS
+        eventBatch = if (data.eventsAccepted != null) EventLog.MAX_BATCH else EventLog.OLD_SERVER_EVENTS
         // Before this batch runs: its installs are judged by what this server guarantees.
         installIntegrity.update(data.installIntegrity)
 

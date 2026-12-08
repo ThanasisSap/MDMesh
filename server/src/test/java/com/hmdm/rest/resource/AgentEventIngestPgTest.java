@@ -219,6 +219,21 @@ public class AgentEventIngestPgTest {
     }
 
     @Test
+    public void repeatedEventIdIsConsumedButStoredOnlyOnce() throws Exception {
+        AgentTelemetryEvent event = event("wifi.disabled", null);
+        event.setEventId(UUID.randomUUID().toString());
+        assertEquals(1, eventsAccepted(checkin("1.12", event)));
+        assertEquals(1, eventsAccepted(checkin("1.12", event)));
+        assertEquals(Collections.singletonList("wifi.disabled"), stored());
+    }
+
+    @Test
+    public void legacyEventsWithoutIdsRemainAccepted() throws Exception {
+        assertEquals(1, eventsAccepted(checkin("1.12", event("boot", null))));
+        assertEquals(Collections.singletonList("boot"), stored());
+    }
+
+    @Test
     public void aRefusedRowIsSkippedAndCountedAndTheRestStoredOnce() throws Exception {
         Response r = checkin("1.12", event("boot", null), event("kioskReturn", "x"), event("lowBattery", "refuse-me"),
                 event("connectivityChange", "wifi"));

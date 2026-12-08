@@ -143,6 +143,8 @@ class InstallManagerDownloadTest {
         val unread = manager { error("no network here") }.install(missing)
         assertTrue((unread as InstallOutcome.Failure).reason.startsWith("apk read failed"))
 
+        // Windows cannot unlink a file while the download stream still has it open.
+        org.junit.Assume.assumeFalse(System.getProperty("os.name").startsWith("Windows"))
         // The download is gone before its check, so hashing it throws.
         val vanishing = manager { chain -> respond(chain, apk) { leftovers().forEach { it.delete() }; -1 } }
         val thrown = runCatching { vanishing.install(request()) }.exceptionOrNull()

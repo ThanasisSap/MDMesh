@@ -10,6 +10,11 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
+import android.bluetooth.BluetoothAdapter
+import android.location.LocationManager
+import android.net.wifi.WifiManager
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
@@ -88,10 +93,19 @@ class CheckInService : LifecycleService() {
     @Suppress("DEPRECATION")
     private val powerReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (context != null) DeviceEvents.observe(context, intent, isInitialStickyBroadcast, eventLog)
             DeviceEvents.eventFor(intent?.action, isInitialStickyBroadcast)?.let { event ->
                 runCatching { eventLog.record(event) }
             }
-            wake.reevaluate() // also for the initial sticky one: brings the socket up as soon as the service starts
+            // Initial screen/power/network snapshots still evaluate the socket at service startup.
+            if (DeviceEvents.reevaluatesSocket(intent?.action)) wake.reevaluate()
+        }
+    }
+
+    // Bluetooth broadcasts originate from a privileged Bluetooth UID rather than the system UID.
+    private val bluetoothReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            DeviceEvents.observe(context, intent, isInitialStickyBroadcast, eventLog)
         }
     }
 
@@ -122,6 +136,8 @@ class CheckInService : LifecycleService() {
                 { checkNotNull(configApplier.reapplyPersisted()); Unit }, { CheckInWorker.scheduleAfterCurrent(this@CheckInService) })
             while (true) {
                 try {
+                    runCatching { DeviceEvents.observeHelperAccess(this@CheckInService, eventLog) }
+                        .onFailure { Log.w(TAG, "Listener access observation failed", it) }
                     monitor.check()
                 } catch (e: CancellationException) {
                     throw e
@@ -138,8 +154,15 @@ class CheckInService : LifecycleService() {
             addAction(Intent.ACTION_POWER_DISCONNECTED)
             addAction(android.net.ConnectivityManager.CONNECTIVITY_ACTION)
             addAction(Intent.ACTION_BATTERY_LOW)
+            addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
+            addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
+            addAction(LocationManager.MODE_CHANGED_ACTION)
+            addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
         }
         ContextCompat.registerReceiver(this, powerReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(this, bluetoothReceiver,
+            IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
+        DeviceEvents.seed(this)
         val packages = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
@@ -151,6 +174,7 @@ class CheckInService : LifecycleService() {
         // Best effort: the system caps callbacks per app (API 30+ throws past it); the backoff still retries.
         runCatching { connectivity.registerDefaultNetworkCallback(networkCallback) }
             .onFailure { Log.w(TAG, "network callback not registered", it) }
+        registerMobileDataEvents()
         // An APK a dead process left behind would otherwise wait for the next install.
         lifecycleScope.launch { installManager.sweepLeftoverDownloads() }
         // Read every store now: a corrupt one is recovered (and reported) at start, not when a command needs it, and
@@ -160,6 +184,22 @@ class CheckInService : LifecycleService() {
 
     private val connectivity: ConnectivityManager
         get() = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+    private var mobileDataCallback: TelephonyCallback? = null
+
+    private fun registerMobileDataEvents() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val manager = getSystemService(TelephonyManager::class.java)
+        val callback = object : TelephonyCallback(), TelephonyCallback.UserMobileDataStateListener {
+            override fun onUserMobileDataStateChanged(enabled: Boolean) {
+                DeviceEvents.observeMobileData(this@CheckInService, enabled, eventLog)
+            }
+        }
+        runCatching {
+            manager.registerTelephonyCallback(mainExecutor, callback)
+            mobileDataCallback = callback
+        }.onFailure { Log.i(TAG, "Mobile data state callback unavailable", it) }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -257,8 +297,12 @@ class CheckInService : LifecycleService() {
     override fun onDestroy() {
         dndDiagnostic?.stop()
         runCatching { unregisterReceiver(powerReceiver) }
+        runCatching { unregisterReceiver(bluetoothReceiver) }
         runCatching { unregisterReceiver(packageReceiver) }
         runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
+        mobileDataCallback?.let { callback ->
+            runCatching { getSystemService(TelephonyManager::class.java).unregisterTelephonyCallback(callback) }
+        }
         transport.stop()
         super.onDestroy()
     }

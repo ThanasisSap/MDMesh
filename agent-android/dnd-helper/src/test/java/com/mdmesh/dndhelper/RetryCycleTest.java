@@ -9,6 +9,7 @@ public class RetryCycleTest {
     private static final class Fake implements RetryCycle.Environment {
         int state = RetryCycle.PRIORITY;
         int calls;
+        int enforced;
         boolean access = true;
         long now;
         final Map<Runnable, Long> tasks = new LinkedHashMap<>();
@@ -19,6 +20,7 @@ public class RetryCycleTest {
         @Override public void postDelayed(Runnable task, long delay) { tasks.put(task, now + delay); }
         @Override public void cancel(Runnable task) { tasks.remove(task); }
         @Override public void log(String message) { lastLog = message; }
+        @Override public void onPolicyEnforced() { enforced++; }
         void advance(long millis) {
             long end = now + millis;
             while (true) {
@@ -40,6 +42,14 @@ public class RetryCycleTest {
         Fake f = new Fake(); RetryCycle c = new RetryCycle(f);
         c.start(); f.state = RetryCycle.ALL; f.advance(15000);
         assertEquals(1, f.calls);
+    }
+    @Test public void policyActionIsReportedOnlyAfterTheFilterIsConfirmedOff() {
+        Fake f = new Fake(); RetryCycle c = new RetryCycle(f);
+        c.start(); assertEquals(0, f.enforced);
+        f.state = RetryCycle.ALL; f.advance(1000);
+        assertEquals(1, f.enforced);
+        c.start(); f.advance(10000);
+        assertEquals(1, f.enforced);
     }
     @Test public void successAfterRetry() {
         Fake f = new Fake(); RetryCycle c = new RetryCycle(f);

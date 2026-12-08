@@ -144,6 +144,7 @@ export interface ConfigStatus {
         createdAt?: number;
         completedAt?: number;
     } | null;
+    liveOutcomes?: ConfigOutcomes | null;
     kioskBackgroundImage?: {
         url: string;
         sha256: string;
@@ -151,6 +152,10 @@ export interface ConfigStatus {
         focalX?: number;
         focalY?: number;
     } | null;
+}
+export interface ConfigOutcomes {
+    revision?: string;
+    outcomes: Record<string, string>;
 }
 
 // ---- api/configurations ----
@@ -160,6 +165,8 @@ export interface ConfigApp {
     name?: string;
     pkg?: string;
     version?: string;
+    url?: string | null;
+    parts?: string | null;
     action?: number;
     showIcon?: boolean;
     remove?: boolean;
@@ -221,6 +228,7 @@ export interface TelemetrySnapshot {
     hardware?: Record<string, unknown>;
     identity?: Record<string, unknown>;
     security?: Record<string, unknown>;
+    dndHelper?: Record<string, unknown>;
 }
 
 // ---- ext/core/order ----

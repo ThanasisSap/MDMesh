@@ -7,6 +7,7 @@ import com.mdmesh.proto.TelemetryEventDto
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -14,6 +15,7 @@ import javax.inject.Singleton
  *  depend on the persistent store. Implemented by [EventLog]. */
 interface EventSink {
     fun record(type: String, detail: String? = null)
+    fun recordAt(type: String, ts: Long, detail: String? = null) = record(type, detail)
     /** Take the oldest [max] events for the check-in about to run. */
     fun drain(max: Int = EventLog.OLD_SERVER_EVENTS): List<TelemetryEventDto>
     fun restore(events: List<TelemetryEventDto>)
@@ -65,7 +67,13 @@ class EventLog internal constructor(private val store: Store) : EventSink {
     // (events lost).
     override fun record(type: String, detail: String?) = synchronized(LOCK) {
         val list = load(KEY).toMutableList()
-        list.add(TelemetryEventDto(type, System.currentTimeMillis(), detail))
+        list.add(TelemetryEventDto(type, System.currentTimeMillis(), detail, UUID.randomUUID().toString()))
+        store.put(KEY to encode(cap(list)))
+    }
+
+    override fun recordAt(type: String, ts: Long, detail: String?) = synchronized(LOCK) {
+        val list = load(KEY).toMutableList()
+        list.add(TelemetryEventDto(type, ts, detail, UUID.randomUUID().toString()))
         store.put(KEY to encode(cap(list)))
     }
 
@@ -131,6 +139,8 @@ class EventLog internal constructor(private val store: Store) : EventSink {
         private const val IN_FLIGHT = "events_in_flight"
         /** Events waiting, the [EventType.EVENTS_DROPPED] marker included; also the most a check-in sends. */
         const val CAP = 500
+        /** The server consumes at most 500 events per request; queue capacity is intentionally independent. */
+        const val MAX_BATCH = 500
         /**
          * What a server before protocol 1.12 keeps of a check-in's events: the first 100, the rest dropped without a
          * word. So the agent sends at most this many until a response carries `eventsAccepted`.
@@ -157,6 +167,7 @@ class EventLog internal constructor(private val store: Store) : EventSink {
             ts,
             "$count older ${if (count == 1) "event" else "events"} dropped: the device keeps at most $CAP " +
                 "while it couldn't deliver them",
+            UUID.randomUUID().toString(),
         )
 
         /** How many events an [EventType.EVENTS_DROPPED] marker counts: 1 when its detail doesn't say. */

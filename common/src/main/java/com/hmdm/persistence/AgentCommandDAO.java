@@ -146,12 +146,21 @@ public class AgentCommandDAO {
 
     /** Insert one agent lifecycle event. */
     public void insertEvent(String deviceNumber, String type, Long ts, String detail) {
+        insertEvent(deviceNumber, type, ts, detail, null);
+    }
+
+    public void insertEvent(String deviceNumber, String type, Long ts, String detail, String eventId) {
+        insertEventIfNew(deviceNumber, type, ts, detail, eventId);
+    }
+
+    private boolean insertEventIfNew(String deviceNumber, String type, Long ts, String detail, String eventId) {
         DeviceEvent e = new DeviceEvent();
         e.setDeviceNumber(deviceNumber);
         e.setType(type);
         e.setTs(ts);
         e.setDetail(detail);
-        DeviceGoneException.guard(deviceNumber, () -> eventMapper.insert(e));
+        e.setEventId(eventId);
+        return DeviceGoneException.guard(deviceNumber, () -> eventMapper.insert(e)) > 0;
     }
 
     /**
@@ -167,8 +176,11 @@ public class AgentCommandDAO {
         if (events.isEmpty()) {
             return;
         }
-        DeviceGoneException.guard(deviceNumber, () -> eventMapper.insertAll(deviceNumber, events));
-        if (events.stream().anyMatch(e -> KIOSK_RETURN.equals(e.getType()))) {
+        List<String> insertedIds = DeviceGoneException.guard(deviceNumber,
+                () -> eventMapper.insertAll(deviceNumber, events));
+        boolean insertedKioskReturn = events.stream().anyMatch(e -> KIOSK_RETURN.equals(e.getType())
+                && (e.getEventId() == null || insertedIds.contains(e.getEventId())));
+        if (insertedKioskReturn) {
             DeviceGoneException.guard(deviceNumber,
                     () -> stateMapper.recordKioskReturn(deviceNumber, System.currentTimeMillis()));
         }
@@ -182,13 +194,25 @@ public class AgentCommandDAO {
                 () -> stateMapper.recordKioskReturn(deviceNumber, System.currentTimeMillis()));
     }
 
+    @Transactional
+    public void recordKioskReturn(String deviceNumber, Long deviceTs, String detail, String eventId) {
+        if (insertEventIfNew(deviceNumber, KIOSK_RETURN, deviceTs, detail, eventId)) {
+            DeviceGoneException.guard(deviceNumber,
+                    () -> stateMapper.recordKioskReturn(deviceNumber, System.currentTimeMillis()));
+        }
+    }
+
     private static boolean changesKiosk(String type) {
         return "kiosk.enter".equals(type) || "kiosk.exit".equals(type) || "config.apply".equals(type);
     }
 
     /** Event timeline for a device, newest first, at/after {@code since}. */
     public List<DeviceEvent> listEvents(String deviceNumber, long since, int limit) {
-        return eventMapper.list(deviceNumber, since, limit);
+        return eventMapper.list(deviceNumber, since, null, null, limit);
+    }
+
+    public List<DeviceEvent> listEvents(String deviceNumber, long since, Long beforeTs, Long beforeId, int limit) {
+        return eventMapper.list(deviceNumber, since, beforeTs, beforeId, limit);
     }
 
     public AgentCommand findByDeviceAndId(String deviceNumber, Integer commandId) {

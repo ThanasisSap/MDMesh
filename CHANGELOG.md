@@ -9,7 +9,15 @@ Unreleased.
 
 ## Unreleased
 
+Upgrading
+- Update the Server before Agents to enable event ID deduplication; its schema migration adds the nullable ID/index automatically. Older Agents continue to send events without IDs.
+
+New
+- Expand Activity events with radio, DND Helper access, location, mobile-data and confirmed app restriction changes; persist offline event IDs for idempotent delivery and add timestamps, filters and older-event pagination.
+
 Fixes
+- Agent 610 (0.6.2-digiparts.8, API 35) observes Helper listener access independently; DND Helper 1.0.6 (7, API 34) relays state events. Communication schedules and the 500-event offline queue are unchanged.
+- Resolve translated event messages in Overview and compare served console build identities to avoid repeated reload prompts.
 - Agent 609 automatically reapplies Block and Hide after app changes, reports restriction-only apps as protected while absent, and applies the current configuration on Sync now.
 - Reapply Block and Hide after app changes, offline restarts and periodic checks; Sync now reapplies the current configuration.
 - Show missing apps protected by Block or Hide without flagging the device as needing attention.

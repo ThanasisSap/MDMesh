@@ -1,5 +1,7 @@
 # Upgrading MDMesh
 
+Agent 610 / DND Helper 1.0.6: deploy the server schema migration before the new server handles requests. It adds nullable `device_event.eventId` and a unique `(deviceNumber, eventId)` index; old Agent events remain valid. PostgreSQL takes a table lock while this transactional migration/index build runs, so allow a maintenance window for a large event history. Sign both unsigned APKs with the existing shared release certificate before installation. The console now serves `console-build.json`; deploy it together with its generated assets.
+
 <sub>[← README](../README.md) · [Deploy](../DEPLOY.md) · **Upgrading** · [Operations](OPERATIONS.md) · [Structure](../STRUCTURE.md) · [Contributing](../CONTRIBUTING.md) · [Releasing](../RELEASING.md)</sub>
 
 | Install | Update with | One-click rollback |

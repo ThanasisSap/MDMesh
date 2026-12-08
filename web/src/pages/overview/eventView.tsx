@@ -1,3 +1,5 @@
+import { FormattedMessage } from 'react-intl';
+import { activityMessages } from '../../data/activityMessages';
 import type { ReactNode } from 'react';
 import type { CommandHistoryItem } from '../../api/commands';
 import type { DeviceEvent } from '../../api/events';
@@ -27,8 +29,9 @@ export function eventView(
   ev: DeviceEvent,
   appNames: Record<string, string>,
   commands?: CommandHistoryItem[],
-): { icon: ReactNode; tone: StatusTone; what: string; detail?: string } {
-  const what = EVENT_VERBS[ev.type] ?? ev.type;
+): { icon: ReactNode; tone: StatusTone; what: ReactNode; detail?: string } {
+  const verb = EVENT_VERBS[ev.type] ?? ev.type;
+  const what = activityMessages[verb] ? <FormattedMessage {...activityMessages[verb]} /> : verb;
   const detail = eventDetail(ev, { commands, appNames });
   switch (ev.type) {
     case 'enrolled':

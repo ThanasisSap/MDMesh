@@ -17,3 +17,5 @@ It stores the last policy locally, rechecks it when the Agent service starts and
 must match the Agent's current signer; mismatches are reported without removing the installed app. Installation uses
 the existing installer and has at most three download attempts per unchanged policy, including across restarts. A new
 policy resets that limit. Uninstall failures restore the Helper's app protections.
+
+Version 1.0.6 (versionCode 7) sends explicit signature-protected state events to the Agent. Agent 610 also reads the Android listener grant registry every 15 seconds while its foreground service runs, independently of Helper execution. The first observation establishes a baseline; later grant/revoke transitions enter the existing offline queue and leave through normal check-ins.
