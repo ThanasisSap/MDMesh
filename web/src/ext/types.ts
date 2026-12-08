@@ -5,6 +5,7 @@
 // (a sidebar item, a routed page, a device tab, ...). Hosts render the contributions of their slot in `order`, each
 // inside its own error boundary, and only when the signed-in user passes the contribution's `requires`.
 import { lazy, type ComponentType, type LazyExoticComponent, type ReactElement } from 'react';
+import type { MessageDescriptor } from 'react-intl';
 import type { Application } from '../api/applications';
 import type { DeviceState, QueueCommandRequest } from '../api/commands';
 import type { ConfigStatus } from '../api/configSync';
@@ -154,6 +155,8 @@ export interface DeviceTabContribution extends Ordered {
 export interface DeviceRailGroupContribution extends Ordered {
   slot: 'device.railGroup';
   title: string;
+  /** Optional translated title; title remains the fallback for older hosts. */
+  titleMessage?: MessageDescriptor;
   /** The rows; a group with none is left out. Keep it pure and cheap: it runs on every render of the page. */
   items(device: DeviceContextValue): KeyValueItem[];
 }

@@ -1,5 +1,8 @@
 ﻿# DigiParts DND Helper
 
+Version 1.0.7 (versionCode 8) changes only the displayed app, notification and listener name to Settings Mesh.
+The package, component names, permissions and behavior remain those of 1.0.6; target SDK stays 34.
+
 The Helper targets Android 14 (API 34). Install it with the same signing certificate as the Agent and grant Notification Policy Access in system settings. The Helper starts disabled; its signature-protected explicit command receiver accepts Enable, Disable and GetStatus from apps signed with the same key. The Agent's HelperClient checks the Helper's signing certificate before sending a command. Both APKs must use the existing release key for upgrades.
 
 The enabled state survives reboot and app upgrades. When enabled, the Helper starts a special-use foreground service and retries DND changes using the 1.0.1 retry cycle, including the five-second safety check. Status includes version, policy access, running service, enabled state, actual interruption filter, last observed successful DND deactivation and last error. Android may refuse a background foreground-service start; the resulting error is reported and the enabled policy remains stored. Opening the Helper does not change policy.

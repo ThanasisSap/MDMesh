@@ -177,6 +177,7 @@ export function NetworkTab() {
 
 A group of rows in the device page's left rail. `items` gets what `useDevice()` gives. It runs on every render of the
 page, so keep it pure and cheap. A group with no rows is left out.
+An optional `titleMessage` (a react-intl message descriptor) translates the heading; `title` remains the fallback.
 
 ### config.section
 

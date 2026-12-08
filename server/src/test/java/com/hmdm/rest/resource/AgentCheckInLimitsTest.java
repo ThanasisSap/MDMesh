@@ -189,6 +189,40 @@ public class AgentCheckInLimitsTest {
         return resource.checkin("Bearer " + SECRET, null, req);
     }
 
+    @Test
+    public void audioSnapshotKeepsDeviceCaptureTimeZeroFalseAndNullReadings() throws Exception {
+        AgentCheckInRequest req = new AgentCheckInRequest();
+        req.setState(new AgentDeviceState());
+        req.getState().setAgentVersion("0.6.2-digiparts.9");
+        ObjectNode audio = JsonNodeFactory.instance.objectNode();
+        audio.put("capturedAt", 1234L);
+        audio.put("ringerMode", "vibrate");
+        audio.putObject("ring").put("current", 0).put("max", 7).put("percent", 0).put("muted", false);
+        audio.putObject("call").putNull("current").putNull("percent");
+        req.setTelemetry(JsonNodeFactory.instance.objectNode().set("audio", audio));
+        assertEquals(Response.ResponseStatus.OK, checkin(req).getStatus());
+        com.fasterxml.jackson.databind.JsonNode stored = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(commands.telemetry).path("audio");
+        assertEquals(audio.toString(), stored.toString());
+        assertEquals(1234L, stored.path("capturedAt").longValue());
+        assertTrue(commands.state.getUpdatedAt() > 1234L);
+        assertTrue(commands.events.isEmpty());
+    }
+
+    @Test
+    public void agent610AndOlderCheckInsNeedNoAudioFields() throws Exception {
+        for (String version : Arrays.asList("0.6.2-digiparts.8", "0.3.7")) {
+            AgentCheckInRequest req = new AgentCheckInRequest();
+            req.setState(new AgentDeviceState());
+            req.getState().setAgentVersion(version);
+            ObjectNode telemetry = JsonNodeFactory.instance.objectNode();
+            telemetry.putObject("dynamic").put("batteryPct", 80);
+            req.setTelemetry(telemetry);
+            assertEquals(Response.ResponseStatus.OK, checkin(req).getStatus());
+            assertFalse(new com.fasterxml.jackson.databind.ObjectMapper().readTree(commands.telemetry).has("audio"));
+        }
+    }
+
     private static AgentCommandResult result(int id, String detail) {
         AgentCommandResult r = new AgentCommandResult();
         r.setCommandId(String.valueOf(id));

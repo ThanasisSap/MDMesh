@@ -1,0 +1,21 @@
+/* Copyright (C) 2026 the MDMesh contributors. Licensed under the Apache License, Version 2.0. */
+.x-digiparts-audio-value {
+  display: inline-grid;
+  gap: var(--space-1);
+  min-width: 6rem;
+}
+.x-digiparts-audio-value small {
+  color: var(--secondary);
+}
+.x-digiparts-audio-meter {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line-soft);
+}
+.x-digiparts-audio-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}

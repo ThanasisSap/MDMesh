@@ -19,8 +19,8 @@ android {
         targetSdk = 35
         // Release CI overrides these from the git tag (see release/version.sh); the defaults are the
         // DigiParts default stays above the deployed agent's versionCode; release CI may override it.
-        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 610
-        versionName = (project.findProperty("versionName") as String?) ?: "0.6.2-digiparts.8"
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 611
+        versionName = (project.findProperty("versionName") as String?) ?: "0.6.2-digiparts.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

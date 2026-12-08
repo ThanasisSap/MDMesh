@@ -229,6 +229,7 @@ export interface TelemetrySnapshot {
     identity?: Record<string, unknown>;
     security?: Record<string, unknown>;
     dndHelper?: Record<string, unknown>;
+    audio?: Record<string, unknown> | null;
 }
 
 // ---- ext/core/order ----
@@ -384,6 +385,7 @@ export interface DeviceTabContribution extends Ordered {
 export interface DeviceRailGroupContribution extends Ordered {
     slot: 'device.railGroup';
     title: string;
+    titleMessage?: MessageDescriptor;
     items(device: DeviceContextValue): KeyValueItem[];
 }
 export interface ConfigSectionProps<T> {

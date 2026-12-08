@@ -41,7 +41,7 @@ public final class DndService extends Service {
         PendingIntent pending = PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         startForeground(1, builder.setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
-                .setContentTitle("DigiParts DND Helper").setContentText("Monitoring Do Not Disturb")
+                .setContentTitle(getString(R.string.app_name)).setContentText("Monitoring Do Not Disturb")
                 .setContentIntent(pending).setOngoing(true).build());
         running = true;
         cycle = new RetryCycle(new RetryCycle.Environment() {

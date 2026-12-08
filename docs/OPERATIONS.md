@@ -1,5 +1,13 @@
 # Operations
 
+Audio Status (Agent 611+) appears below Status in the device facts rail. It is read-only and collected on the existing
+check-in schedule. Percentages are rounded `100 * current / max` for each stream's own index scale, not acoustic
+loudness; the minimum index is reported separately on Android 9+. Hover a value to inspect the indices. Unsupported
+readings remain null (omitted on the wire, like other optional telemetry), never substituted with zero. Mute and
+Normal/Vibrate/Silent are independent readings; ring and notification volumes may share a scale on some devices.
+The displayed time is the device's capture time, not the server's receipt time. Offline devices retain the last
+snapshot; agents that have never reported audio show "Not reported". No volume, DND or kiosk settings are changed.
+
 To block or hide an app that is not in the Library, add it under Apps → Custom APK → Use a link with its display name
 and package name, leaving the APK link empty. Assign it to a configuration and choose Block or Hide. It cannot be
 installed from this entry. A missing package shows as Protected – Not installed on compatible agents; the agent

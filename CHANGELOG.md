@@ -19,9 +19,12 @@ Upgrading
   `./setup.sh --update` stops until you have ([UPGRADING.md](docs/UPGRADING.md#postgresql-18)).
 
 New
+- Agent 611 (0.6.2-digiparts.9) reports read-only Audio Status on check-in; the device status rail shows volumes,
+  mute state, ringer mode and the original capture time, including while offline. No database migration is needed.
 - Expand Activity events with radio, DND Helper access, location, mobile-data and confirmed app restriction changes; persist offline event IDs for idempotent delivery and add timestamps, filters and older-event pagination.
 
 Fixes
+- DND Helper 1.0.7 (8) is displayed as Settings Mesh; package, components, permissions and behavior are unchanged.
 - Agent 610 (0.6.2-digiparts.8, API 35) observes Helper listener access independently; DND Helper 1.0.6 (7, API 34) relays state events. Communication schedules and the 500-event offline queue are unchanged.
 - Resolve translated event messages in Overview and compare served console build identities to avoid repeated reload prompts.
 - Agent 609 automatically reapplies Block and Hide after app changes, reports restriction-only apps as protected while absent, and applies the current configuration on Sync now.
@@ -31,6 +34,7 @@ Fixes
 - Restore the DigiParts enrollment management API after deployment.
 
 Under the hood
+- Console extension API: device rail groups may provide an optional `titleMessage` for translated headings.
 - On Android 16, DND protection still depends on Notification Listener Access remaining enabled; users can disable that access in system settings.
 - Let DigiParts deployment administrators manage verified enrollment agent versions from the Enrollment screen.
 - Add a deployment-admin API for verified DigiParts enrollment APKs, a stable download path and rollback copies.

@@ -42,4 +42,29 @@ class TelemetryAssemblerTest {
             configOutcomes = { result })
         assertEquals(result, assembler.snapshot().configOutcomes)
     }
+
+    @Test fun audioKeepsCaptureTimeAndOlderSnapshotsStillDecode() = runTest {
+        val status = com.mdmesh.proto.AudioStatus(
+            capturedAt = 1234,
+            ring = com.mdmesh.proto.AudioVolume(current = 0, max = 7, min = 0, percent = 0, muted = false),
+            ringerMode = "silent",
+        )
+        val assembler = TelemetryAssembler(
+            { error("x") }, { error("x") }, { dyn() }, { error("x") }, audio = { status },
+        )
+        val json = com.mdmesh.proto.ProtocolJson.json
+        val encoded = json.encodeToString(com.mdmesh.proto.TelemetrySnapshot.serializer(), assembler.snapshot())
+        assertEquals(status, json.decodeFromString(com.mdmesh.proto.TelemetrySnapshot.serializer(), encoded).audio)
+        val legacy = json.encodeToString(
+            com.mdmesh.proto.TelemetrySnapshot.serializer(), com.mdmesh.proto.TelemetrySnapshot(dyn()),
+        )
+        assertNull(json.decodeFromString(com.mdmesh.proto.TelemetrySnapshot.serializer(), legacy).audio)
+    }
+
+    @Test fun audioFailureDoesNotDropDynamicOrConfigurationTelemetry() = runTest {
+        val assembler = TelemetryAssembler({ error("x") }, { error("x") }, { dyn() }, { error("x") },
+            audio = { error("unsupported audio service") })
+        assertEquals(50, assembler.snapshot().dynamic.batteryPct)
+        assertNull(assembler.snapshot().audio)
+    }
 }

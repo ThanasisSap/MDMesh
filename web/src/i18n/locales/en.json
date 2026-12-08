@@ -173,5 +173,50 @@
   },
   "app.notFound.title": {
     "defaultMessage": "Page not found"
+  },
+  "digiparts.audio.alarm": {
+    "defaultMessage": "Alarm volume"
+  },
+  "digiparts.audio.call": {
+    "defaultMessage": "Call volume"
+  },
+  "digiparts.audio.indices": {
+    "defaultMessage": "Index: {current}; maximum: {max}; minimum: {min}"
+  },
+  "digiparts.audio.media": {
+    "defaultMessage": "Media volume"
+  },
+  "digiparts.audio.missing": {
+    "defaultMessage": "Not reported"
+  },
+  "digiparts.audio.mode": {
+    "defaultMessage": "Ringer mode"
+  },
+  "digiparts.audio.muted": {
+    "defaultMessage": "Muted"
+  },
+  "digiparts.audio.normal": {
+    "defaultMessage": "Normal"
+  },
+  "digiparts.audio.notMuted": {
+    "defaultMessage": "Not muted"
+  },
+  "digiparts.audio.notification": {
+    "defaultMessage": "Notification volume"
+  },
+  "digiparts.audio.ring": {
+    "defaultMessage": "Ring volume"
+  },
+  "digiparts.audio.silent": {
+    "defaultMessage": "Silent"
+  },
+  "digiparts.audio.title": {
+    "defaultMessage": "Audio Status"
+  },
+  "digiparts.audio.updated": {
+    "defaultMessage": "Last updated"
+  },
+  "digiparts.audio.vibrate": {
+    "defaultMessage": "Vibrate"
   }
 }

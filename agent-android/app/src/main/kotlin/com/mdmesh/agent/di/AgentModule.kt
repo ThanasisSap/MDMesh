@@ -266,10 +266,12 @@ object AgentModule {
     /** Compose the telemetry collectors into the census source (graceful degradation per collector). */
     @Provides
     @Singleton
+    @Suppress("LongParameterList") // Hilt supplies one producer per independently collected census category.
     fun provideTelemetrySource(
         deviceInfo: DeviceInfoCollector,
         identity: IdentityCollector,
         dynamic: DynamicStateCollector,
+        audio: com.mdmesh.core.telemetry.AudioStatusCollector,
         security: SecurityCollector,
         helper: com.mdmesh.agent.dnd.HelperReconciler,
         configResults: com.mdmesh.core.config.ConfigResultStore,
@@ -280,7 +282,10 @@ object AgentModule {
         dynamic = { dynamic.collect() },
         security = { security.collect() },
         dndHelper = { helper.inspect() },
-        configOutcomes = { configResults.read()?.takeIf { it.revision == (configStore.delivered ?: configStore.load())?.revision } },
+        configOutcomes = {
+            configResults.read()?.takeIf { it.revision == (configStore.delivered ?: configStore.load())?.revision }
+        },
+        audio = { audio.collect() },
     )
 
     // --- Command handlers (multibound). Add a command == add one @IntoSet provider. ---

@@ -12,6 +12,29 @@ data class TelemetrySnapshot(
     val security: SecurityPosture? = null,
     val dndHelper: DndHelperStatus? = null,
     val configOutcomes: ConfigApplyResult? = null,
+    val audio: AudioStatus? = null,
+)
+
+/** Read-only AudioManager snapshot. [capturedAt] is device capture time, in epoch milliseconds. */
+@Serializable
+data class AudioStatus(
+    val capturedAt: Long,
+    val ring: AudioVolume? = null,
+    val notification: AudioVolume? = null,
+    val media: AudioVolume? = null,
+    val alarm: AudioVolume? = null,
+    val call: AudioVolume? = null,
+    val ringerMode: String? = null, // normal | vibrate | silent; null if unavailable
+)
+
+/** Percentage of the maximum index, not acoustic loudness. Missing readings remain null. */
+@Serializable
+data class AudioVolume(
+    val current: Int? = null,
+    val max: Int? = null,
+    val min: Int? = null,
+    val percent: Int? = null,
+    val muted: Boolean? = null,
 )
 
 @Serializable
