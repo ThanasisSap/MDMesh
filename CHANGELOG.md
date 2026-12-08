@@ -11,6 +11,12 @@ Unreleased.
 
 Upgrading
 - Update the Server before Agents to enable event ID deduplication; its schema migration adds the nullable ID/index automatically. Older Agents continue to send events without IDs.
+- Docker installs: PostgreSQL 18 replaces PostgreSQL 14, which is end of life. New installs start on 18. An existing
+  install keeps running on 14 until you move its database once with `scripts/pg-upgrade-18.sh` (a few minutes
+  offline; the 14 volume is kept for going back). It needs about 2.5 times the 14 volume's size free on Docker's disk,
+  and checks that before it changes anything. A quick start downloads the script with a
+  block (it needs minisign) that runs it only when it matches the signed release manifest. From source,
+  `./setup.sh --update` stops until you have ([UPGRADING.md](docs/UPGRADING.md#postgresql-18)).
 
 New
 - Expand Activity events with radio, DND Helper access, location, mobile-data and confirmed app restriction changes; persist offline event IDs for idempotent delivery and add timestamps, filters and older-event pagination.
@@ -43,6 +49,8 @@ Under the hood
 - Add a separate DigiParts test build override for the server and console, with its own enrollment APK URL.
 - Configurations can block or hide assigned apps on compatible Device Owner agents; removing the policy releases it.
 - The agent tracks blocked and hidden packages separately, and releases its restrictions if an app becomes protected.
+- CI: the end-to-end tests fail when a password, enrollment code, device secret, QR key or sign-in token they
+  used shows up in the server's or the database's logs.
 
 ## v0.6.2 — 2026-12-01
 
