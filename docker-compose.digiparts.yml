@@ -38,3 +38,11 @@ networks:
   proxy:
     external: true
     name: proxy
+
+volumes:
+  # Fresh PostgreSQL 18 install: the guard sees an empty volume, leaving mdmesh_pgdata detached.
+  # Both volumes below must be absent or empty before the first redeploy; no PostgreSQL data is copied.
+  pgdata:
+    name: mdmesh_pgdata_guard_empty
+  pgdata18:
+    name: mdmesh_pgdata18
