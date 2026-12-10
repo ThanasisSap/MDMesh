@@ -32,6 +32,8 @@ and the agent's `PROTOCOL_VERSION` with it). 1.12 is the v0.6.0 row; every 0.6.0
 change took its own number, so v0.5.0 has several rows. A patch release built from an older tag speaks that tag's
 version; one cut from `main` would take the open row with it, and the next feature release would start the next one.
 
+DigiParts 0.6.4-digiparts.1 retains 1.16: upstream v0.6.4 speaks 1.12 and adds no wire fields.
+
 | version | release | notes |
 |---------|---------|-------|
 | 1.16 | Unreleased | Optional telemetry `audio` reports read-only stream indices, percentages, mute state and ringer mode, with device capture time. |

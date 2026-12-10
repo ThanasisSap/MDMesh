@@ -11,13 +11,26 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 
 /** A copy carries every field of its source, so a field newCopy forgets fails here. */
 public class ConfigurationCopyTest {
 
     /** The source's identity, and what a request or an answer carries without storing it. */
     private static final List<String> NOT_COPIED = Arrays.asList("id", "qrCodeKey", "selected", "baseUrl",
-            "filesToRemove", "backgroundImageAction", "locationServicesAction");
+            "filesToRemove", "backgroundImageAction", "locationServicesAction", "dndHelperClearSelection");
+
+    @Test
+    public void aCopyKeepsDndProtectionWithoutRepeatingAClearSelectionRequest() {
+        Configuration source = new Configuration();
+        source.setDndProtectionEnabled(false);
+        source.setDndHelperApplicationId(7);
+        source.setDndHelperClearSelection(true);
+        Configuration copy = source.newCopy();
+        assertEquals(source.getDndProtectionEnabled(), copy.getDndProtectionEnabled());
+        assertEquals(source.getDndHelperApplicationId(), copy.getDndHelperApplicationId());
+        assertNull(copy.getDndHelperClearSelection());
+    }
 
     @Test
     public void aCopyCarriesEveryField() throws Exception {

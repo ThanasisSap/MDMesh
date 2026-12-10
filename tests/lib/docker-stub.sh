@@ -19,6 +19,7 @@
 #   PG14          1: the pgdata volume holds a PostgreSQL 14 database, and there is no pgdata18; fail: Docker can't read it
 #   DB_SIZE       the database's size in bytes (default 1024)
 #   DUMP_FAIL     1: pg_dump fails, after writing a few bytes
+# `run … --entrypoint minisign IMAGE ARGS` (setup.sh's supervisor-image minisign) fails: the image has none.
 : "${STUB_LOG:?docker-stub.sh needs STUB_LOG}"
 echo "docker $*" >> "$STUB_LOG"
 case "$*" in
@@ -34,6 +35,9 @@ case "$*" in
   run*PG_VERSION*)
     [ "${PG14:-}" != fail ] || { echo 'docker: Error response from daemon: no' >&2; exit 125; }
     [ -z "${PG14:-}" ] || echo 14 ;;
+  run*" --entrypoint minisign "*)
+    # shellcheck disable=SC2016  # docker's own message, $PATH as written
+    echo 'docker: exec: "minisign": executable file not found in $PATH' >&2; exit 127 ;;
   compose*" ps -q --status running postgres") [ "${PG_STOPPED:-}" = 1 ] || echo pg ;;
   compose*" ps -aq postgres") [ "${PG_STOPPED:-}" != 1 ] || echo pg ;;
   "inspect -f {{range .Mounts}}{{println .Destination}}{{end}} pg") echo "${PG_MOUNTS:-/var/lib/postgresql}" ;;

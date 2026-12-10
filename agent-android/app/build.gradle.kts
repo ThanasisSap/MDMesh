@@ -17,10 +17,9 @@ android {
         applicationId = "com.mdmesh.agent"
         minSdk = 24
         targetSdk = 35
-        // Release CI overrides these from the git tag (see release/version.sh); the defaults are the
-        // DigiParts default stays above the deployed agent's versionCode; release CI may override it.
-        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 611
-        versionName = (project.findProperty("versionName") as String?) ?: "0.6.2-digiparts.9"
+        // DigiParts defaults stay above deployed agents; release CI may override them.
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 612
+        versionName = (project.findProperty("versionName") as String?) ?: "0.6.4-digiparts.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

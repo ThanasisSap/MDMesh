@@ -1,5 +1,12 @@
 # Upgrading MDMesh
 
+Agent 612 (0.6.4-digiparts.1) integrates official MDMesh 0.6.4 while keeping DigiParts protocol 1.16 and all existing
+database changesets. Sign its release APK with the existing DigiParts release certificate. Outside kiosk, apps the
+agent did not install return to Android's permission prompts; already granted permissions remain granted. Managed
+apps requiring background location or background body sensors need explicit Grant rules. Settings Mesh 1.0.7 is
+unchanged. The PostgreSQL 18 volumes and DigiParts Compose override are unchanged; no deployment is performed by
+this source integration.
+
 Agent 611 / Audio Status: update the console to show the optional audio snapshot, then sign the unsigned Agent APK
 with the existing release certificate before any approved rollout. The existing telemetry JSON stores the values;
 no database migration or PostgreSQL setting changes are required. Agent 610 and older agents remain compatible and
@@ -335,6 +342,15 @@ A rollback, after a failed update or from **Roll back**:
 
 **Anything written to the database after the update is lost.**
 
+**Roll back** undoes only the last one-click update, and only once. It changes nothing and says why when:
+
+- that update already rolled back by itself, or **Roll back** already undid it;
+- `./setup.sh` changed the version since;
+- its backup is missing a file, or was taken before 0.6.3.
+
+To restore an older backup, see [Restoring by hand](#restoring-by-hand). If the old server did not start after a
+rollback, restore nothing: start it, as that section's first paragraph says.
+
 If the restore fails, nothing changes: it runs in one transaction, and `.env` still matches the database. `server`
 stays **stopped** on purpose, so the old version can't run on the wrong database. Fix the cause, then press
 **Roll back** again; it reuses the same backup. psql's full output:
@@ -345,10 +361,32 @@ docker compose exec supervisor cat /backups/<stamp>.restore.log
 
 ### Restoring by hand
 
-From the install directory:
+If the last update or **Roll back** said "could not start the old server" or "still unhealthy after the rollback",
+don't restore a backup. Its rollback already restored the database and `.env`, and the rule below would pick the
+backup of the update before, losing everything written since. Start the old server instead with
+`docker compose up -d server caddy`, and see why it stopped with `docker compose logs server`.
+
+Otherwise, from the install directory, list the backups, newest first, and the version that runs now:
 
 ```bash
-STAMP=$(docker compose exec -T supervisor cat /backups/latest)
+docker compose exec -T supervisor sh -c 'cd /backups && for f in $(ls -t *.env); do echo "${f%.env}: $(tr "\n" " " < "$f")"; done'
+grep '^SERVER_VERSION=' .env | tail -n 1
+```
+
+Pick a backup, and set `STAMP` to its name, the part before the colon:
+
+- A backup taken from 0.6.3 on has an `UPDATED_TO` line: the update it undoes. Pick the newest one whose
+  `UPDATED_TO` equals the `SERVER_VERSION` that runs now. An older one with the same `UPDATED_TO` comes from an
+  earlier try of that update: restoring it loses what was written since.
+- A newer backup with another `UPDATED_TO` comes from an update that stopped or rolled back, at the download for
+  example. It was taken after the update you undo: don't restore it.
+- A backup with no `UPDATED_TO` was taken before 0.6.3. Pick the one taken just before the update you undo, by its
+  date.
+
+Then restore it:
+
+```bash
+: "${STAMP:?set STAMP to the backup you picked, for example STAMP=20261204-101500}"
 docker compose exec -T supervisor cat "/backups/$STAMP.env"   # the pre-update versions
 docker compose stop server
 docker compose exec -T supervisor cat "/backups/$STAMP.sql" \
@@ -417,6 +455,37 @@ exited or credentials cleared while the older agent ran.
   that file's postgres line is PostgreSQL 18, which does not start on a PostgreSQL 14 volume: copy the `cloudflared`
   line only. `scripts/pg-upgrade-18.sh` writes the postgres line when it moves the database; once it has, a later
   release's `postgres:18.x` line can be copied again.
+
+### v0.6.4
+
+Update the server. Devices need no new agent: agent 0.6.4 has no changes from 0.6.3, so rolling it out from
+**Settings → Agent rollout** is optional.
+
+- **A Roll back reads as a Roll back** ([What a rollback does](#what-a-rollback-does)). /recovery shows it right only
+  with the 0.6.4 supervisor, and a one-click update doesn't restart the supervisor. On a quick start, run
+  `docker compose pull && docker compose up -d` after the update ([Quick-start installs](#quick-start-installs)).
+  From source, `./setup.sh --update` starts the 0.6.4 supervisor. Until it runs, /recovery shows a Roll back that
+  worked as a failed update.
+- **After a Roll back to 0.6.3 or earlier**, the console comes back as that release's and reads the Roll back the old
+  way. Until the next update, Settings → Updates shows a failed update. The sidebar's update card and the Overview's
+  Server card show "Update rolled back" with **Open recovery**. /recovery shows the Roll back right once the 0.6.4
+  supervisor runs.
+
+### v0.6.3
+
+- **App permissions outside kiosk.** Outside kiosk, apps MDMesh didn't install now show Android's permission question
+  for any permission they don't have yet. On a device nobody uses, the app then waits on that question while the
+  console shows the device in sync. To have MDMesh grant an app's permissions, MDMesh must install it: its APK must be
+  newer than the version on the device, or remove the app first. An app Google Play updates afterwards may ask again
+  for permissions added by the update. Preinstalled apps can't be given permissions this way: run them in a kiosk
+  ([KIOSK.md](KIOSK.md#app-permissions-outside-kiosk)).
+- **Background location and background body sensors.** MDMesh no longer grants these by itself. An app that needs
+  either (delivery tracking, for example) needs a Grant rule for it in its configuration's app permissions.
+- **Roll back undoes only the last one-click update** ([What a rollback does](#what-a-rollback-does)). The fix comes
+  with the 0.6.3 supervisor, which starts at your next `docker compose up -d`. Check that 0.6.3 works before you run
+  it: until then the 0.6.2 supervisor's Roll back undoes the update as before. 0.6.3's Roll back doesn't use a backup
+  taken before 0.6.3, because such a backup doesn't record which update it undoes. To undo such an update, restore
+  by hand ([Restoring by hand](#restoring-by-hand)).
 
 ### v0.6.2
 
@@ -755,11 +824,9 @@ with `findBy…` or `settled()` (in `web/src/test/console.tsx`), not `act(async 
 - **Going back to 0.4.0, if an old supervisor applied 0.5.0.** A supervisor from before 0.5.0 can't roll 0.5.0
   back: its restore stops at `cannot drop constraint configurations_pr_key ... because other objects depend on it` (0.5.0 adds a
   table that refers to configurations). Nothing changes: the database stays as it was, and `server` is left stopped.
-  The 0.5.0 supervisor restores into an emptied schema instead. So, on a quick start, run
-  `docker compose pull supervisor && docker compose up -d supervisor`, then **Roll back** from `/recovery`. If a
-  rollback, from **Roll back** or after a failed update, already stopped there, the same command and **Roll back**
-  again finish it with the same backup. To stay on 0.5.0 instead, run `docker compose up -d server`. By hand:
-  [Restoring by hand](#restoring-by-hand).
+  Restore that backup by hand instead, which empties the schema first: [Restoring by hand](#restoring-by-hand). A
+  supervisor from 0.6.3 on doesn't use it for **Roll back**, because it was taken before 0.6.3. To stay on 0.5.0
+  instead, run `docker compose up -d server`.
 - **Going back to 0.4.0: enrollment codes.** The update stores enrollment codes hashed, the existing ones included
   (on PostgreSQL older than 11 it marks them used instead, see above). A one-click rollback, and the restores in
   [Backups and restore](OPERATIONS.md#backups-and-restore), bring back the database from before the update, with its

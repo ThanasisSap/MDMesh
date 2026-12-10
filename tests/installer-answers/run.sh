@@ -36,8 +36,8 @@ WORK=$(mktemp -d)
 cleanup() { rm -r -- "$WORK" 2>/dev/null || true; }
 trap cleanup EXIT
 mkdir -p "$WORK/src/install" "$WORK/qs" "$WORK/out"
-# cp_setup DIR: setup.sh and what it sources from outside install/ (supervisor/mode-guard.sh, the updater's version rule)
-cp_setup() { cp -- "$REPO/setup.sh" "$1/"; mkdir -p "$1/supervisor"; cp -- "$REPO/supervisor/mode-guard.sh" "$1/supervisor/"; }
+# cp_setup DIR: setup.sh and what it sources from outside install/ (supervisor/mode-guard.sh and updater.sh)
+cp_setup() { cp -- "$REPO/setup.sh" "$1/"; mkdir -p "$1/supervisor"; cp -- "$REPO/supervisor/mode-guard.sh" "$REPO/supervisor/updater.sh" "$1/supervisor/"; }
 cp_setup "$WORK/src"
 cp -R -- "$REPO/install/lib" "$WORK/src/install/"
 cp -- "$REPO/install/install-native.sh" "$WORK/src/install/"
@@ -905,6 +905,31 @@ for e in restarting running; do
       && grep -qF 'its edge is not up' "$WORK/out/e" && grep -qF 'Console:' "$WORK/out/o"; } \
       || { fail "setup.sh with its edge down: repairs not run first, or no summary, or not a failure (rc $RC)"; show; }
   fi
+  ok
+done
+
+# The same run to the end when GitHub can't be reached (curl answers 000): the console keeps the agent an earlier run
+# verified (.env's three VITE_AGENT_* lines stay), says so, and builds the stack with it. One the caller exports is
+# never kept: with none in .env, the debug defaults.
+CK_PREV=$(printf 'P%.0s' $(seq 43))
+mkdir -p "$WORK/stubs-down"; printf '#!/bin/sh\nprintf 000; exit 7\n' > "$WORK/stubs-down/curl"; chmod +x "$WORK/stubs-down/curl"
+for c in env caller; do
+  rm -rf -- "$WORK/src10"; mkdir -p "$WORK/src10/install"; cp_setup "$WORK/src10"; cp -R -- "$REPO/install/lib" "$REPO/install/sql" "$WORK/src10/install/"
+  printf '%s\n' DB_PASSWORD=x HASH_SECRET=y BASE_URL=https://mdm.example.com SITE_ADDRESS=mdm.example.com \
+    COMPOSE_FILE=docker-compose.yml:docker-compose.domain.yml COMPOSE_PROFILES= IMAGE_OWNER=local GITHUB_REPO=o/r > "$WORK/src10/.env"
+  [ "$c" = caller ] || printf '%s\n' VITE_AGENT_PACKAGE=com.mdmesh.agent "VITE_AGENT_CHECKSUM=$CK_PREV" VITE_AGENT_APK_URL=/files/agent.apk >> "$WORK/src10/.env"
+  : > "$WORK/full.log"; RC=0
+  (cd "$WORK/src10" && env -i PATH="$WORK/stubs-down:$WORK/stubs-stack:$PATH" HOME="$WORK" STUB_LOG="$WORK/full.log" STUB_EDGE=running \
+    STUB_BIND="$EDGE_BOTH" MDM_EDGE_SETTLE=0 VITE_AGENT_CHECKSUM="$CK_PREV" bash ./setup.sh < /dev/null > "$WORK/out/o" 2> "$WORK/out/e") || RC=$?
+  if [ "$c" = env ]; then
+    want="VITE_AGENT_PACKAGE=com.mdmesh.agent VITE_AGENT_CHECKSUM=$CK_PREV VITE_AGENT_APK_URL=/files/agent.apk "
+    say="the console keeps the agent an earlier run verified (signing checksum $CK_PREV)"
+  else
+    want="VITE_AGENT_PACKAGE= VITE_AGENT_CHECKSUM= VITE_AGENT_APK_URL= "; say="the console keeps its debug enrollment defaults"
+  fi
+  { [ "$RC" = 0 ] && grep -qE ' up -d --build$' "$WORK/full.log" && [ "$(grep '^VITE_AGENT_' "$WORK/src10/.env" | tr '\n' ' ')" = "$want" ] \
+    && grep -qF "$say" "$WORK/out/o" "$WORK/out/e"; } \
+    || { fail "a setup.sh re-run with GitHub unreachable, the checksum from $c: .env not \"$want\", or no \"$say\" (rc $RC)"; show; }
   ok
 done
 

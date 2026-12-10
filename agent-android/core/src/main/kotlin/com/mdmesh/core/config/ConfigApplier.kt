@@ -117,8 +117,8 @@ class ConfigApplier(
     /**
      * `app.install` just installed or updated [packageName]: apply the configuration's permission rules for it now.
      * The server queues `config.apply` before the configuration's `app.install`s, so a new app's rules first fail as
-     * not installed; without this they would wait for the server's re-send, an hour later, while the app ran under
-     * the device-wide auto-grant. An update may also request a configured permission the old version didn't.
+     * not installed; without this they would wait for the server's re-send, an hour later, while the app ran without
+     * them. An update may also request a configured permission the old version didn't.
      *
      * Reapply the complete delivered document, saving and reporting its current outcomes. A failure marks the revision
      * stale for the server to retry. Null when no rule names the app.
@@ -248,7 +248,7 @@ class ConfigApplier(
     }
 
     /** Applies desired app rules; an explicit empty section releases rules in the prior desired document. */
-    private fun applyAppPermissions(
+    private suspend fun applyAppPermissions(
         doc: ConfigApplyPayload,
         previous: List<ConfigApplyPayload>,
         unreleased: Set<String>,
@@ -263,7 +263,8 @@ class ConfigApplier(
             unreleased.filter { it.startsWith(APP_PERMISSIONS) && it !in appPermissionKeys(doc) }
             .mapNotNull(::ruleFromKey)
         val desiredKeys = desiredRules.map { it.key }.toSet()
-        priorRules.distinctBy { it.key }.filter { it.key !in desiredKeys }.forEach { rule ->
+        val released = priorRules.distinctBy { it.key }.filter { it.key !in desiredKeys }
+        released.forEach { rule ->
             section(rule.key) { appPermissionOutcome(release(rule)) }
                 ?.takeIf(ConfigOutcome::isFailed)
                 ?.let { outcomes[rule.key] = it }
@@ -274,6 +275,8 @@ class ConfigApplier(
         ) {
             store.activeAppPermissions = desired
         }
+        // The guard settled while the released rules still held: again, so MDMesh's app is granted now (best effort).
+        if (released.isNotEmpty()) section(KIOSK_GUARD) { kiosk.reconcileGuard(); null }
     }
 
     private fun priorAppPermissionRules(previous: List<ConfigApplyPayload>): List<AppPermissionRule> =

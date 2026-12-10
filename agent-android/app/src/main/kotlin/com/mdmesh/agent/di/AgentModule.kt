@@ -174,6 +174,7 @@ object AgentModule {
                 configured()?.dndProtection?.enabled == true },
             externallyProtectedPackage = { pkg -> pkg == com.mdmesh.agent.admin.HelperProtection.PACKAGE &&
                 context.getSharedPreferences("helper_protection", Context.MODE_PRIVATE).getBoolean("enabled", false) },
+            managed = configStore,
             isLockTaskActive = { controller.isLocked(context) },
         )
     }
@@ -343,16 +344,18 @@ object AgentModule {
 
     @Provides
     @IntoSet
+    @Suppress("LongParameterList")
     fun provideAppInstallHandler(
         installManager: InstallManager,
         applier: ConfigApplier,
         configResults: com.mdmesh.core.config.ConfigResultStore,
         kiosk: KioskApplier,
+        configStore: ConfigStateStore,
         @ApplicationContext context: Context,
     ): CommandHandler =
         AppInstallHandler(
-            installManager,
-            AppInstallHandler.afterInstall({ pkg ->
+            installManager::install, installManager::launch,
+            AppInstallHandler.afterInstall(configStore, { pkg ->
                 val before = configResults.read()
                 val after = applier.applyAfterInstall(pkg)
                 if (after != null && after != before) {
