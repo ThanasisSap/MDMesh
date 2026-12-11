@@ -12,10 +12,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <permission android:name="com.mdmesh.agent.permission.REPORT_DEVICE_EVENT" android:protectionLevel="signature" />
-
     <uses-permission android:name="com.mdmesh.agent.permission.REPORT_DEVICE_EVENT" />
     <uses-permission android:name="com.mdmesh.dndhelper.permission.CONTROL" />
-    <!-- Minimal permission set. -->
+    <uses-permission android:name="com.digiparts.rustdesk.permission.READ_RUSTDESK_ID" />
+  <!-- Minimal permission set. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

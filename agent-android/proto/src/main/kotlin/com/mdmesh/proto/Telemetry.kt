@@ -13,8 +13,16 @@ data class TelemetrySnapshot(
     val dndHelper: DndHelperStatus? = null,
     val configOutcomes: ConfigApplyResult? = null,
     val audio: AudioStatus? = null,
+    val rustDesk: RustDeskStatus? = null,
 )
-
+@Serializable
+data class RustDeskStatus(
+    val capturedAt: Long,
+    val installed: Boolean,
+    val id: String? = null,
+    val isReady: Boolean? = null,
+    val isCapturing: Boolean? = null,
+)
 /** Read-only AudioManager snapshot. [capturedAt] is device capture time, in epoch milliseconds. */
 @Serializable
 data class AudioStatus(

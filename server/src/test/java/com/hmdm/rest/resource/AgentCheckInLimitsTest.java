@@ -208,7 +208,43 @@ public class AgentCheckInLimitsTest {
         assertTrue(commands.state.getUpdatedAt() > 1234L);
         assertTrue(commands.events.isEmpty());
     }
+    @Test
+    public void rustDeskSnapshotIsStoredCorrectly() throws Exception {
+        AgentCheckInRequest req = new AgentCheckInRequest();
+        req.setState(new AgentDeviceState());
+        req.getState().setAgentVersion("0.6.4-digiparts.2");
 
+        ObjectNode rustDesk = JsonNodeFactory.instance.objectNode();
+        rustDesk.put("capturedAt", 1234L);
+        rustDesk.put("installed", true);
+        rustDesk.put("id", "123456789");
+        rustDesk.put("isReady", true);
+        rustDesk.put("isCapturing", false);
+
+        req.setTelemetry(
+            JsonNodeFactory.instance.objectNode()
+                .set("rustDesk", rustDesk)
+        );
+
+        assertEquals(
+            Response.ResponseStatus.OK,
+            checkin(req).getStatus()
+        );
+
+        com.fasterxml.jackson.databind.JsonNode stored =
+            new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(commands.telemetry)
+                .path("rustDesk");
+
+       assertEquals(rustDesk.size(), stored.size());
+assertTrue(stored.path("capturedAt").isIntegralNumber());
+assertEquals(1234L, stored.path("capturedAt").asLong());
+        assertEquals("123456789", stored.path("id").asText());
+        assertTrue(stored.path("installed").asBoolean());
+        assertTrue(stored.path("isReady").asBoolean());
+        assertFalse(stored.path("isCapturing").asBoolean());
+        assertTrue(commands.events.isEmpty());
+    }
     @Test
     public void agent610AndOlderCheckInsNeedNoAudioFields() throws Exception {
         for (String version : Arrays.asList("0.6.2-digiparts.8", "0.3.7")) {

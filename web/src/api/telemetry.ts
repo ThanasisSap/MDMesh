@@ -7,6 +7,7 @@ export interface TelemetrySnapshot {
   security?: Record<string, unknown>;
   dndHelper?: Record<string, unknown>;
   audio?: Record<string, unknown> | null;
+rustDesk?: Record<string, unknown> | null;
 }
 
 export async function getTelemetry(deviceId: number | string): Promise<TelemetrySnapshot | null> {

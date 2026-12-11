@@ -67,4 +67,76 @@ class TelemetryAssemblerTest {
         assertEquals(50, assembler.snapshot().dynamic.batteryPct)
         assertNull(assembler.snapshot().audio)
     }
+    @Test fun rustDeskAndAudioCoexist() = runTest {
+        val rustDeskStatus = com.mdmesh.proto.RustDeskStatus(
+            capturedAt = 1234L,
+            installed = true,
+            id = "123456789",
+            isReady = true,
+            isCapturing = false,
+        )
+
+        val audioStatus = com.mdmesh.proto.AudioStatus(
+            capturedAt = 1234L,
+            ringerMode = "normal",
+        )
+
+        val assembler = TelemetryAssembler(
+            { error("x") },
+            { error("x") },
+            { dyn() },
+            { error("x") },
+            audio = { audioStatus },
+            rustDesk = { rustDeskStatus },
+        )
+
+        val json = com.mdmesh.proto.ProtocolJson.json
+        val serializer =
+            com.mdmesh.proto.TelemetrySnapshot.serializer()
+
+        val encoded = json.encodeToString(
+            serializer, assembler.snapshot()
+        )
+
+        val decoded = json.decodeFromString(
+            serializer, encoded
+        )
+
+        assertEquals(rustDeskStatus, decoded.rustDesk)
+        assertEquals(audioStatus, decoded.audio)
+        assertEquals(50, decoded.dynamic.batteryPct)
+    }
+
+    @Test fun rustDeskFailureDoesNotDropTelemetry() = runTest {
+        val assembler = TelemetryAssembler(
+            { error("x") },
+            { error("x") },
+            { dyn() },
+            { error("x") },
+            rustDesk = { error("IPC unavailable") },
+        )
+
+        val snapshot = assembler.snapshot()
+
+        assertNull(snapshot.rustDesk)
+        assertEquals(50, snapshot.dynamic.batteryPct)
+    }
+
+    @Test fun olderSnapshotsNeedNoRustDeskFields() = runTest {
+        val json = com.mdmesh.proto.ProtocolJson.json
+        val serializer =
+            com.mdmesh.proto.TelemetrySnapshot.serializer()
+
+        val legacy = json.encodeToString(
+            serializer,
+            com.mdmesh.proto.TelemetrySnapshot(dyn()),
+        )
+
+        val decoded = json.decodeFromString(
+            serializer, legacy
+        )
+
+        assertNull(decoded.rustDesk)
+        assertEquals(50, decoded.dynamic.batteryPct)
+    }
 }

@@ -273,6 +273,7 @@ object AgentModule {
         identity: IdentityCollector,
         dynamic: DynamicStateCollector,
         audio: com.mdmesh.core.telemetry.AudioStatusCollector,
+	rustDesk: com.mdmesh.core.telemetry.RustDeskStatusCollector,
         security: SecurityCollector,
         helper: com.mdmesh.agent.dnd.HelperReconciler,
         configResults: com.mdmesh.core.config.ConfigResultStore,
@@ -287,6 +288,7 @@ object AgentModule {
             configResults.read()?.takeIf { it.revision == (configStore.delivered ?: configStore.load())?.revision }
         },
         audio = { audio.collect() },
+	rustDesk = { rustDesk.collect() },
     )
 
     // --- Command handlers (multibound). Add a command == add one @IntoSet provider. ---

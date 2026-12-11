@@ -8,6 +8,7 @@ import com.mdmesh.proto.TelemetrySnapshot
 import com.mdmesh.proto.DndHelperStatus
 import com.mdmesh.proto.ConfigApplyResult
 import com.mdmesh.proto.AudioStatus
+import com.mdmesh.proto.RustDeskStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -26,6 +27,7 @@ class TelemetryAssembler(
     private val dndHelper: suspend () -> DndHelperStatus? = { null },
     private val configOutcomes: () -> ConfigApplyResult? = { null },
     private val audio: () -> AudioStatus? = { null },
+	private val rustDesk: () -> RustDeskStatus? = { null },
 ) : TelemetrySource {
     // A GPS fix can take seconds: collect off the caller's thread (the check-in service calls from Main).
     override suspend fun snapshot(): TelemetrySnapshot = withContext(Dispatchers.IO) {
@@ -37,6 +39,7 @@ class TelemetryAssembler(
             dndHelper = try { dndHelper() } catch (e: CancellationException) { throw e } catch (_: Exception) { null },
             configOutcomes = runCatching { configOutcomes() }.getOrNull(),
             audio = runCatching { audio() }.getOrNull(),
+	rustDesk = runCatching { rustDesk() }.getOrNull(),
         )
     }
 }
