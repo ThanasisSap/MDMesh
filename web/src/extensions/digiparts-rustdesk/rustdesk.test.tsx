@@ -31,8 +31,9 @@ describe('RustDesk Status', () => {
 
     expect(screen.getByText('Installed')).toBeTruthy();
     expect(screen.getByText('123456789')).toBeTruthy();
-    expect(screen.getByText('Ready')).toBeTruthy();
-    expect(screen.getByText('Inactive')).toBeTruthy();
+    expect(screen.getByText('Ready (last reported)')).toBeTruthy();
+    expect(screen.getByText('Inactive (last reported)')).toBeTruthy();
+    expect(screen.getByText(/Stale status/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
   });
 
@@ -65,7 +66,7 @@ describe('RustDesk Status', () => {
       },
     });
 
-    expect(screen.getByText('Active')).toBeTruthy();
+    expect(screen.getByText('Active (last reported)')).toBeTruthy();
   });
 
   it('copies the RustDesk ID', async () => {

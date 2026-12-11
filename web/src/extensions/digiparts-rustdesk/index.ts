@@ -1,5 +1,6 @@
-import { defineExtension, ORDER } from '@mdmesh/console';
+import { defineExtension, lazyComponent, ORDER } from '@mdmesh/console';
 import { rustDeskItems } from './RustDeskStatus';
+import { supportAccess } from './SupportControls';
 
 export default defineExtension({
   id: 'digiparts-rustdesk',
@@ -11,5 +12,12 @@ export default defineExtension({
     order: ORDER.deviceRailGroup.status + 60,
     title: 'RustDesk',
     items: rustDeskItems,
+  }, {
+    slot: 'settings.section',
+    id: 'rustdesk-password',
+    order: ORDER.settingsSection.server + 50,
+    title: 'RustDesk permanent password',
+    requires: supportAccess,
+    component: lazyComponent(() => import('./PasswordSettings'), 'PasswordSettings'),
   }],
 });

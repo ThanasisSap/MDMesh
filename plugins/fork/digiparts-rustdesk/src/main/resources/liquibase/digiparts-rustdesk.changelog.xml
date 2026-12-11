@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.1.xsd">
+  <changeSet id="plugin-digiparts-rustdesk-614" author="mdmesh" context="common">
+    <sql>
+      CREATE TABLE plugin_digiparts_rustdesk_operations (
+        deviceId INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+        kind VARCHAR(16) NOT NULL CHECK (kind IN ('password', 'support')),
+        action VARCHAR(16),
+        revision VARCHAR(36) NOT NULL,
+        ciphertext TEXT,
+        state VARCHAR(24) NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        lease VARCHAR(36),
+        nextAt BIGINT NOT NULL DEFAULT 0,
+        expiresAt BIGINT NOT NULL DEFAULT 0,
+        updatedAt BIGINT NOT NULL,
+        PRIMARY KEY (deviceId, kind)
+      );
+      INSERT INTO plugins (identifier, name) VALUES ('digiparts-rustdesk', 'DigiParts RustDesk');
+      INSERT INTO permissions (name, description) VALUES
+        ('plugin_digiparts_rustdesk_manage', 'Manage RustDesk permanent passwords and request employee support');
+      INSERT INTO userRolePermissions (roleId, permissionId)
+        SELECT r.id, p.id FROM userRoles r, permissions p
+        WHERE p.name = 'plugin_digiparts_rustdesk_manage' AND r.id IN (1, 2);
+    </sql>
+  </changeSet>
+</databaseChangeLog>

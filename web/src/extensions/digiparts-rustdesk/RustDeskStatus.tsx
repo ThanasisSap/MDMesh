@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { DeviceContextValue } from '@mdmesh/console';
+import { SupportControls } from './SupportControls';
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null &&
@@ -49,9 +50,12 @@ function RustDeskId({ value }: { value: unknown }) {
 }
 
 export function rustDeskItems({
-  telemetry
-}: Pick<DeviceContextValue, 'telemetry'>) {
+  telemetry, device, now = Date.now(),
+}: Pick<DeviceContextValue, 'telemetry'> & Partial<Pick<DeviceContextValue, 'device' | 'now'>>) {
   const rustDesk = record(telemetry?.rustDesk);
+  const capturedAt = typeof rustDesk?.capturedAt === 'number' ? rustDesk.capturedAt : null;
+  const fresh = capturedAt !== null && capturedAt <= now + 30_000 && now - capturedAt < 120_000;
+  const reported = (value: string) => value === 'Not reported' || fresh ? value : `${value} (last reported)`;
 
   return [
     {
@@ -71,20 +75,26 @@ export function rustDeskItems({
     {
       key: 'is-ready',
       label: 'Screen sharing',
-      value: status(
+      value: reported(status(
         rustDesk?.isReady,
         'Ready',
         'Not ready'
-      ),
+      )),
     },
     {
       key: 'is-capturing',
       label: 'Screen capture',
-      value: status(
+      value: reported(status(
         rustDesk?.isCapturing,
         'Active',
         'Inactive'
-      ),
+      )),
     },
+    {
+      key: 'captured-at', label: 'Status updated',
+      value: capturedAt === null ? 'Unknown update time' : `${new Date(capturedAt).toLocaleString()}${fresh ? '' : ' · Stale status'}`,
+    },
+    ...(device ? [{ key: 'remote-support', label: 'Remote support', value: <SupportControls
+      deviceId={device.id} supported={rustDesk?.managementSupported === true} /> }] : []),
   ];
 }

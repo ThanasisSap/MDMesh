@@ -36,7 +36,7 @@ DigiParts 0.6.4-digiparts.1 retains 1.16: upstream v0.6.4 speaks 1.12 and adds n
 
 | version | release | notes |
 |---------|---------|-------|
-| 1.16 | Unreleased | Optional telemetry `audio` reports read-only stream indices, percentages, mute state and ringer mode, with device capture time. |
+| 1.16 | Unreleased | Optional telemetry `audio` reports read-only stream indices, percentages, mute state and ringer mode, with device capture time. DigiParts RustDesk telemetry adds optional `managementSupported`; secrets and support requests use a separate authenticated fork-plugin channel. |
 | 1.15 | Unreleased | Optional event `eventId` makes buffered event retries idempotent on upgraded servers; events remain accepted without IDs for older Agents. |
 | 1.14 | Unreleased | Optional telemetry `configOutcomes` contains the last complete local configuration result, identified by revision. |
 | 1.13 | Unreleased | Optional capability-gated `config.apply.appRestrictions` package block/hide section and per-package outcomes; an empty object releases previous restrictions. Optional `config.apply.dndProtection` section for the Helper: omission leaves its policy unchanged; disabled stops enforcement. |

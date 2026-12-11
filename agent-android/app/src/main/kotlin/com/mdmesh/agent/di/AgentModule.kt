@@ -252,6 +252,10 @@ object AgentModule {
     @Provides
     fun provideCapabilitySource(collector: CapabilityCollector): CapabilitySource = collector
 
+    @Provides
+    fun provideRemoteSupportSync(manager: com.mdmesh.core.support.RemoteSupportManager):
+        com.mdmesh.core.support.RemoteSupportSync = manager
+
     /** Stable, permission-free device id for enrollment de-duplication. */
     @Provides
     fun provideHardwareIdSource(collector: HardwareIdCollector): HardwareIdSource = collector

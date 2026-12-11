@@ -20,6 +20,7 @@
     </parent>
 
     <dependencies>
+        <dependency><groupId>com.hmdm.plugin</groupId><artifactId>digiparts-rustdesk</artifactId><version>0.1.0</version></dependency>
         <!-- Your plugins:
         <dependency>
             <groupId>com.hmdm.plugin</groupId>

@@ -21,6 +21,7 @@
     </parent>
 
     <modules>
+        <module>digiparts-rustdesk</module>
         <module>bundle</module>
         <!-- Your plugins: <module>netaccess</module> -->
     </modules>

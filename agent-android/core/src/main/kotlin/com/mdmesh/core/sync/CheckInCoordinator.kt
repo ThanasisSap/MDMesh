@@ -69,6 +69,8 @@ class CheckInCoordinator @Inject constructor(
      * check-in.
      */
     private val wipeHold: FactoryResetWipeHold = FactoryResetWipeHold(),
+    private val remoteSupport: com.mdmesh.core.support.RemoteSupportSync =
+        com.mdmesh.core.support.RemoteSupportSync { _, _ -> },
 ) {
 
     @VisibleForTesting
@@ -269,6 +271,8 @@ class CheckInCoordinator @Inject constructor(
             // Record each command outcome as a timeline event (flushed next cycle).
             eventSink.record(EventType.COMMAND_RESULT, "${result.commandId}:${result.status}")
         }
+        // A separate channel must not delay acknowledgement or execution of the regular command batch.
+        remoteSupport.sync(deviceId, authorization)
         return data.commands.isNotEmpty()
     }
 }

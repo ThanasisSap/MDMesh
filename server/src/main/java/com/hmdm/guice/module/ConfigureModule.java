@@ -33,6 +33,12 @@ import org.slf4j.LoggerFactory;
 import javax.servlet.ServletContext;
 
 public class ConfigureModule extends AbstractModule {
+    @com.google.inject.Provides
+    @javax.inject.Singleton
+    com.hmdm.notification.AgentCheckInWake agentCheckInWake(com.hmdm.notification.AgentWakeHub hub) {
+        return number -> hub.wake(number, "commands");
+    }
+
     private final String baseDirectoryParameter = "base.directory";
     private final String filesDirectoryParameter = "files.directory";
     private final String baseUrlParameter = "base.url";

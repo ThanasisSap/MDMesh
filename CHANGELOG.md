@@ -19,6 +19,7 @@ Upgrading
   `./setup.sh --update` stops until you have ([UPGRADING.md](docs/UPGRADING.md#postgresql-18)).
 
 New
+- DigiParts Agent 614 and Server/Web 0.6.4-digiparts.3 add selected-device RustDesk password management with encrypted delivery, per-device outcomes and bounded retries, plus employee-approved, expiring remote support requests. RustDesk status shows its original capture time.
 - Agent 611 (0.6.2-digiparts.9) reports read-only Audio Status on check-in; the device status rail shows volumes,
   mute state, ringer mode and the original capture time, including while offline. No database migration is needed.
 - Expand Activity events with radio, DND Helper access, location, mobile-data and confirmed app restriction changes; persist offline event IDs for idempotent delivery and add timestamps, filters and older-event pagination.

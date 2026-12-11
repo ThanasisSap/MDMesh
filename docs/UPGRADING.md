@@ -1,5 +1,12 @@
 # Upgrading MDMesh
 
+DigiParts 0.6.4-digiparts.3 adds the optional RustDesk management plugin. Upgrade Server/Web before Agent 614;
+its additive Liquibase migration creates a dedicated operations table and grants management permission only to
+the existing Super-Admin/Admin roles. Configure HTTPS and an external 32-byte encryption key file before setting
+passwords. Keep that key outside the database and back it up separately. Existing Agents and RustDesk v2 continue
+to work; management requires the DigiParts signature, package `com.mdmesh.agent` and RustDesk v3 (155003).
+See [RustDesk remote support](digiparts-rustdesk-support.md) for key custody, retries and device validation.
+
 Agent 612 (0.6.4-digiparts.1) integrates official MDMesh 0.6.4 while keeping DigiParts protocol 1.16 and all existing
 database changesets. Sign its release APK with the existing DigiParts release certificate. Outside kiosk, apps the
 agent did not install return to Android's permission prompts; already granted permissions remain granted. Managed

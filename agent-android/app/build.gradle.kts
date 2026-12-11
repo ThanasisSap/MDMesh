@@ -18,8 +18,8 @@ android {
         minSdk = 24
         targetSdk = 35
         // DigiParts defaults stay above deployed agents; release CI may override them.
-        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 613
-        versionName = (project.findProperty("versionName") as String?) ?: "0.6.4-digiparts.2"
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 614
+        versionName = (project.findProperty("versionName") as String?) ?: "0.6.4-digiparts.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

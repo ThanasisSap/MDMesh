@@ -10,7 +10,8 @@ import javax.inject.Singleton
 
 @Singleton
 class RustDeskStatusCollector @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val management: com.mdmesh.core.support.RustDeskManagement,
 ) {
     companion object {
         private const val PACKAGE = "com.digiparts.rustdesk"
@@ -73,6 +74,7 @@ class RustDeskStatusCollector @Inject constructor(
             id = id,
             isReady = status?.first,
             isCapturing = status?.second,
+            managementSupported = management.supported(),
         )
     }
 }
