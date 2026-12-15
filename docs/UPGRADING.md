@@ -1,5 +1,9 @@
 # Upgrading MDMesh
 
+DigiParts 0.6.4-digiparts.4 prepares Server/Web and Agent 615 (versionCode 615). Keep the existing DigiParts release
+certificate and package `com.mdmesh.agent` when updating enrolled devices. Protocol 1.16 and all deployment settings
+are retained; DND Helper / Settings Mesh remains 1.0.7 (versionCode 8). Upgrade Server/Web before distributing Agent 615.
+
 The DigiParts integration through upstream `f1fae8de` retains protocol 1.16, Agent 614's version/signing identity,
 existing DigiParts migrations and the isolated deployment configuration. Before any later server update, check
 configuration names for duplicates as described under Unreleased below. This integration performs no deployment.

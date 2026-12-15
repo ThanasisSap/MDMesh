@@ -2,7 +2,7 @@
 # DIGIPARTS_APK_URL is the HTTPS fallback until a library APK has been approved.
 services:
   server:
-    image: mdmesh-digiparts-server:0.6.4-digiparts.3
+    image: mdmesh-digiparts-server:0.6.4-digiparts.4
     pull_policy: build
     build:
       context: .
@@ -14,7 +14,7 @@ services:
       DIGIPARTS_RUSTDESK_KEY_FILE: /run/secrets/rustdesk/rustdesk.key
 
   caddy:
-    image: mdmesh-digiparts-web:0.6.4-digiparts.3
+    image: mdmesh-digiparts-web:0.6.4-digiparts.4
     pull_policy: build
     build:
       context: .
@@ -24,7 +24,7 @@ services:
         VITE_AGENT_CHECKSUM: 2DMef4peWI6_Ay2FJpouph-3rFlBSO21mluk5UKjiTw
         VITE_AGENT_APK_URL: /files/digiparts-agent.apk
         VITE_DEVICE_BASE_URL: ${DIGIPARTS_DEVICE_BASE_URL:?set DIGIPARTS_DEVICE_BASE_URL to the HTTPS test server origin}
-        VITE_APP_VERSION: 0.6.4-digiparts.3
+        VITE_APP_VERSION: 0.6.4-digiparts.4
     networks:
       - default
       - proxy
