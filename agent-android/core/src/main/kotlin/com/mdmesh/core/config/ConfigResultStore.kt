@@ -16,6 +16,12 @@ class ConfigResultStore @Inject constructor(@ApplicationContext context: Context
         check(prefs.edit().putString("result", ProtocolJson.json.encodeToString(ConfigApplyResult.serializer(), result)).commit())
     }
 
+    /** A package refresh must retain the other sections of the same complete configuration result. */
+    fun updatePackage(result: ConfigApplyResult) {
+        val complete = read()?.takeIf { it.revision == result.revision } ?: return
+        save(complete.copy(outcomes = complete.outcomes + result.outcomes))
+    }
+
     fun read(): ConfigApplyResult? = prefs.getString("result", null)?.let {
         runCatching { ProtocolJson.json.decodeFromString(ConfigApplyResult.serializer(), it) }.getOrNull()
     }

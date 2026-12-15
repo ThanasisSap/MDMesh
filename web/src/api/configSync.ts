@@ -9,6 +9,11 @@ export interface ConfigStatus {
   appliedAt?: number | null;
   inSync: boolean;
   supported: boolean;
+  /**
+   * The device applied all of its configuration but the app permission rules, which its agent can't apply (absent on
+   * older servers). It stays out of sync, and sending the configuration again changes nothing.
+   */
+  appPermissionsUnsupported?: boolean;
   lastCommand?: { id: number; status: string; detail?: string | null; createdAt?: number; completedAt?: number } | null;
   liveOutcomes?: ConfigOutcomes | null;
   /**
@@ -110,19 +115,21 @@ export function staleCause(
 /** In sync, but the agent skipped some settings on purpose (e.g. Wi-Fi radio Off while Wi-Fi is the only network). */
 export const SOME_DEFERRED_LABEL = 'In sync (some settings deferred)';
 
+const APPLY_FAILED_LABEL = 'Apply failed';
+
 /** One-line verdict for badges. Pure, so it can be unit-tested. */
 export function summarizeStatus(s: ConfigStatus | null): { tone: 'ok' | 'warn' | 'alert' | 'idle'; label: string } {
   if (!s || s.configurationId == null) return { tone: 'idle', label: 'No configuration' };
   if (!s.supported) return { tone: 'warn', label: 'Agent too old' };
   if (s.inSync) {
     const outcomes = currentOutcomes(s)?.outcomes ?? {};
-    if (Object.values(outcomes).some((o) => o.startsWith('failed'))) return { tone: 'alert', label: 'Apply failed' };
+    if (Object.values(outcomes).some((o) => o.startsWith('failed'))) return { tone: 'alert', label: APPLY_FAILED_LABEL };
     const deferred = Object.entries(outcomes).some(([key, value]) => value.startsWith('deferred') && !isProtectedMissingApp(key, value));
     return deferred ? { tone: 'warn', label: SOME_DEFERRED_LABEL } : { tone: 'ok', label: 'In sync' };
   }
   const st = s.lastCommand?.status;
   if (st === 'pending' || st === 'delivered') return { tone: 'warn', label: 'Applying…' };
-  if (st === 'failed') return { tone: 'alert', label: 'Apply failed' };
+  if (st === 'failed') return { tone: 'alert', label: APPLY_FAILED_LABEL };
   if (!s.appliedRevision) return { tone: 'idle', label: 'Not reported yet' };
   if (s.appliedRevision === DEVICE_RESET_REVISION) return { tone: 'warn', label: DEVICE_RESET_LABEL };
   return { tone: 'warn', label: 'Out of sync' };

@@ -1,0 +1,1 @@
+Expand Activity events with radio, DND Helper access, location, mobile-data and confirmed app restriction changes; persist offline event IDs for idempotent delivery and add timestamps, filters and older-event pagination.

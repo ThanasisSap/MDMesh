@@ -1,5 +1,13 @@
 # Upgrading MDMesh
 
+The DigiParts integration through upstream `f1fae8de` retains protocol 1.16, Agent 614's version/signing identity,
+existing DigiParts migrations and the isolated deployment configuration. Before any later server update, check
+configuration names for duplicates as described under Unreleased below. This integration performs no deployment.
+The upstream permission status now distinguishes an install in progress from a missing app: pending installs wait,
+while permission rules for an app that is not installed fail until it arrives. Block/Hide on missing apps remains
+protected/deferred. The remote-support consent dialog follows the Agent's shared dialog lifecycle; employee consent
+and the existing expiry checks still apply.
+
 DigiParts 0.6.4-digiparts.3 adds the optional RustDesk management plugin. Upgrade Server/Web before Agent 614;
 its additive Liquibase migration creates a dedicated operations table and grants management permission only to
 the existing Super-Admin/Admin roles. Configure HTTPS and an external 32-byte encryption key file before setting
@@ -154,7 +162,7 @@ and the enrollment secret alone, after a `pg_dump` to `/opt/mdmesh/backups/` ([r
   jars you added are kept. A tree without `bin/catalina.sh` (an extraction that never finished) gets the release's `conf/`.
 - **Going back with an older release's installer:** first finish any interrupted update (run it again). Tomcat stays on
   the newer version, which older releases run on too.
-- **Settings:** SMTP, `LEGACY_DEVICE_API`, `PROXY_ADDRESSES`, `GITHUB_REPO` and `GITHUB_TOKEN` carry over from earlier runs, Erase
+- **Settings:** SMTP, `LEGACY_DEVICE_API`, `PROXY_ADDRESSES`, `AGENT_ADDRESSES`, `GITHUB_REPO` and `GITHUB_TOKEN` carry over from earlier runs, Erase
   included. Pass one to change it; `GITHUB_TOKEN=` removes the token ([how](OPERATIONS.md#updater-supervisor)). On the
   first upgrade from v0.3.1 or older they are still kept, but that run's agent APK download can't read the old
   settings file in time: pass `GITHUB_TOKEN` and `GITHUB_REPO` once more if that download needs them.
@@ -462,6 +470,40 @@ exited or credentials cleared while the older agent ran.
   that file's postgres line is PostgreSQL 18, which does not start on a PostgreSQL 14 volume: copy the `cloudflared`
   line only. `scripts/pg-upgrade-18.sh` writes the postgres line when it moves the database; once it has, a later
   release's `postgres:18.x` line can be copied again.
+- **Bluetooth, USB storage, Wi-Fi settings, Screenshots and Factory reset: Not managed lifts a block.** To keep one
+  of these settings blocked, choose Block, not Not managed. A block that an older agent kept after a switch to Not
+  managed stays until you choose Allow. The exception is a device that updated before it received that
+  configuration, or while that configuration still had a failed setting. Agent 0.7.0 lifts the block when it applies
+  the configuration. On a device in kiosk, the Factory reset block stays until kiosk ends.
+- **Going back to 0.6.x** keeps working: it ignores who sent a command, and commands it sends show *sender not
+  recorded* after you update again.
+- **Kiosk devices with an unfinished setup wizard leave the kiosk after the agent update**, for 30 to about 45
+  minutes or until their third restart, then return by themselves (devices kiosked over the wizard by agent 0.6.1 or
+  earlier, or 0.6.2). While setup reads unfinished, every restart, even after **Enter kiosk** or **Exit kiosk**,
+  waits again. With an agent 0.6.2, its **deferred: setup wizard not finished** outcome stays until the next
+  configuration change or agent update. While it does, a kiosk that is off reads **Waiting for setup to finish**,
+  even once setup is done.
+- **Configuration names must be unique within a customer before you update.** The rule ignores upper and lower case
+  and spaces at either end. On a quick start, run this check before you select **Update**:
+
+  ```sh
+  docker compose exec -T postgres psql -U mdmesh -d mdmesh -c "SELECT customerId, string_agg(id || ': ' || name, ', ') FROM configurations WHERE customerId IS NOT NULL GROUP BY customerId, lower(btrim(name)) HAVING count(*) > 1"
+  ```
+
+  Rename all but one configuration in each row it prints, on **Configurations**. From source, `./setup.sh --update`
+  runs the same check and stops until you have renamed them. So does the native installer, which leaves the server
+  running when it stops. If the server doesn't start after an update because of duplicate names, rename with SQL, then start
+  it again:
+
+  ```sh
+  docker compose exec -T postgres psql -U mdmesh -d mdmesh -c "UPDATE configurations SET name = 'Kiosk 2' WHERE id = 31"
+  ```
+
+  On a native install, run the same `UPDATE` with `sudo -u postgres psql mdmesh`. The update stopped before
+  configurations changed. Going back to 0.6.x keeps the rule: a 0.6.x save that breaks it fails with a general error.
+- **API clients: Return to configured kiosk is `{"configured": true}`.** Queue `kiosk.enter` with that payload and the
+  server sends each device the kiosk its configuration defines. A payload with `"configuredPin": true` still works.
+  A device returned to its kiosk from a 0.6 console may offer Return once more; sending it again is harmless.
 
 ### v0.6.4
 

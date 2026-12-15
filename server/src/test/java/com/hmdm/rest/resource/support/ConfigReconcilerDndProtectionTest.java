@@ -38,6 +38,7 @@ public class ConfigReconcilerDndProtectionTest {
             version.setUrl("https://example.test/helper.apk"); version.setApkHash(HASH);
         }
         @Override public Configuration getConfigurationById(Integer id) { return config; }
+        @Override public <T> T inOneSnapshot(java.util.function.Supplier<T> reads) { return reads.get(); }
         @Override public List<Application> getPlainConfigurationAppsOptimized(Integer id) { return Collections.emptyList(); }
         @Override public List<ManagedAppPermission> getManagedAppPermissions(Integer id) { return Collections.emptyList(); }
         @Override public Application findApplicationById(Integer id) { return app; }

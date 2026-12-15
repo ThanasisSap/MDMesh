@@ -1,5 +1,5 @@
 // Copyright (C) 2026 the MDMesh contributors. Licensed under the Apache License, Version 2.0.
-import { FormattedMessage, useIntl, type MessageDescriptor } from 'react-intl';
+import { FormattedMessage, useIntl, type MessageDescriptor } from '@mdmesh/console';
 import type { DeviceContextValue } from '@mdmesh/console';
 import { messages } from './messages';
 import './audio.css';

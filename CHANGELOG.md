@@ -4,60 +4,10 @@ What changed in each MDMesh release, for the people running it, newest first. A 
 annotation and GitHub release notes, word for word ([RELEASING.md](RELEASING.md)). From v0.3.2 on, its sections come
 in this order, empty ones left out: Upgrading, Heads-up, Security, New, Fixes, Under the hood. A release that fixes a
 security issue has a Security section, and only such a release has one. Feature releases (0.x.0) ship every three
-weeks; patch releases (0.x.y) only for a security fix or something broken in the field. Each PR adds its line under
-Unreleased.
+weeks; patch releases (0.x.y) only for a security fix or something broken in the field. Each PR adds its line as a
+file in `changes/`, and the release renders them here (changes/README.md).
 
 ## Unreleased
-
-Upgrading
-- Update the Server before Agents to enable event ID deduplication; its schema migration adds the nullable ID/index automatically. Older Agents continue to send events without IDs.
-- Docker installs: PostgreSQL 18 replaces PostgreSQL 14, which is end of life. New installs start on 18. An existing
-  install keeps running on 14 until you move its database once with `scripts/pg-upgrade-18.sh` (a few minutes
-  offline; the 14 volume is kept for going back). It needs about 2.5 times the 14 volume's size free on Docker's disk,
-  and checks that before it changes anything. A quick start downloads the script with a
-  block (it needs minisign) that runs it only when it matches the signed release manifest. From source,
-  `./setup.sh --update` stops until you have ([UPGRADING.md](docs/UPGRADING.md#postgresql-18)).
-
-New
-- DigiParts Agent 614 and Server/Web 0.6.4-digiparts.3 add selected-device RustDesk password management with encrypted delivery, per-device outcomes and bounded retries, plus employee-approved, expiring remote support requests. RustDesk status shows its original capture time.
-- Agent 611 (0.6.2-digiparts.9) reports read-only Audio Status on check-in; the device status rail shows volumes,
-  mute state, ringer mode and the original capture time, including while offline. No database migration is needed.
-- Expand Activity events with radio, DND Helper access, location, mobile-data and confirmed app restriction changes; persist offline event IDs for idempotent delivery and add timestamps, filters and older-event pagination.
-
-Fixes
-- Agent 612 (0.6.4-digiparts.1) integrates upstream 0.6.4 and its Android permission security fix while preserving
-  DND protection, Settings Mesh, Block/Hide, managed enrollment, Audio Status, Activity Events and Sync now.
-- DND Helper 1.0.7 (8) is displayed as Settings Mesh; package, components, permissions and behavior are unchanged.
-- Agent 610 (0.6.2-digiparts.8, API 35) observes Helper listener access independently; DND Helper 1.0.6 (7, API 34) relays state events. Communication schedules and the 500-event offline queue are unchanged.
-- Resolve translated event messages in Overview and compare served console build identities to avoid repeated reload prompts.
-- Agent 609 automatically reapplies Block and Hide after app changes, reports restriction-only apps as protected while absent, and applies the current configuration on Sync now.
-- Reapply Block and Hide after app changes, offline restarts and periodic checks; Sync now reapplies the current configuration.
-- Show missing apps protected by Block or Hide without flagging the device as needing attention.
-- Add apps without an APK for Block or Hide; Agent 608 reports missing apps as deferred until installed.
-- Restore the DigiParts enrollment management API after deployment.
-
-Under the hood
-- Console extension API: device rail groups may provide an optional `titleMessage` for translated headings.
-- On Android 16, DND protection still depends on Notification Listener Access remaining enabled; users can disable that access in system settings.
-- Let DigiParts deployment administrators manage verified enrollment agent versions from the Enrollment screen.
-- Add a deployment-admin API for verified DigiParts enrollment APKs, a stable download path and rollback copies.
-- Add an experimental DND Helper notification listener to evaluate Android's DND access auto-approval.
-- Show current verified permission and DND access outcomes after app installation and access changes.
-- Protect DND access with the app-control restriction while preserving kiosk and pre-existing restrictions; refresh permission results after app installation.
-- Make the DND Helper APK readable by the server's application Library uploader.
-- Reconcile DND Helper protection safely, retry temporary install failures and report missing notification policy access.
-- Show DND Helper protection and its reported status in the console for compatible Device Owner agents.
-- Store DND Helper protection per configuration and send the selected Library APK to agents that advertise DND protection support; older agents are unchanged.
-- Prepare automatic DND Helper reconciliation with verified APK installation, bounded retries and offline policy storage; configuration integration follows later.
-- Preserve existing protected packages when the agent protects itself from user controls.
-- Disable the agent's temporary DND diagnostic to avoid interference with the DND Helper.
-- Add an independent, offline DigiParts DND Helper debug app for device testing.
-- The temporary DND diagnostic now checks at startup and retries up to five times when DND remains active.
-- Add a separate DigiParts test build override for the server and console, with its own enrollment APK URL.
-- Configurations can block or hide assigned apps on compatible Device Owner agents; removing the policy releases it.
-- The agent tracks blocked and hidden packages separately, and releases its restrictions if an app becomes protected.
-- CI: the end-to-end tests fail when a password, enrollment code, device secret, QR key or sign-in token they
-  used shows up in the server's or the database's logs.
 
 ## v0.6.4 — 2026-12-09
 

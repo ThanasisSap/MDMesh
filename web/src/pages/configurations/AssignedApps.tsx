@@ -1,3 +1,4 @@
+import { FormattedMessage, useIntl } from 'react-intl';
 // The configuration editor's assigned-apps table, with search, an "On devices" filter and a sort once the list is
 // long. The controls only choose which rows show and in what order: every edit goes to the editor's draft by app id,
 // so what is saved, the changed count and the leave guard never depend on them.
@@ -67,6 +68,7 @@ export function AssignedApps({
   renderAppDetails,
   resetKey,
 }: AssignedAppsProps) {
+  const intl = useIntl();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<StateFilter>('all');
   const [sort, setSort] = useState<SortKey>('name');
@@ -177,8 +179,8 @@ export function AssignedApps({
               { value: 'install', label: 'Install', count: count('install') },
               { value: 'skip', label: 'Do not install', count: count('skip') },
               { value: 'remove', label: 'Remove', count: count('remove') },
-              { value: 'block', label: 'Block', count: count('block') },
-              { value: 'hide', label: 'Hide', count: count('hide') },
+              { value: 'block', label: intl.formatMessage({ id: 'configs.apps.block', defaultMessage: 'Block' }), count: count('block') },
+              { value: 'hide', label: intl.formatMessage({ id: 'configs.apps.hide', defaultMessage: 'Hide' }), count: count('hide') },
             ]}
           />
           <LabelledSelect label="Sort" value={sort} onChange={(e) => view(setSort, sort)(e.target.value as SortKey)}>
@@ -261,8 +263,8 @@ function ActionCell({ app: a, readOnly, onAction }: { app: ConfigApp } & EditPro
       <option value={1} disabled={a.version === 'restriction-only' && !a.url && !a.parts}>Install</option>
       <option value={2}>Remove</option>
       <option value={0}>Do not install</option>
-      <option value={3}>Block</option>
-      <option value={4}>Hide</option>
+      <option value={3}><FormattedMessage id="configs.apps.block" defaultMessage="Block" /></option>
+      <option value={4}><FormattedMessage id="configs.apps.hide" defaultMessage="Hide" /></option>
     </Select>
   );
 }

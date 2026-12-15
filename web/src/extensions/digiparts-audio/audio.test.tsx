@@ -1,6 +1,6 @@
 // Copyright (C) 2026 the MDMesh contributors. Licensed under the Apache License, Version 2.0.
 import { render, screen, within } from '@testing-library/react';
-import { IntlProvider, FormattedMessage } from 'react-intl';
+import { IntlProvider, FormattedMessage } from '@mdmesh/console';
 import { describe, expect, it } from 'vitest';
 import { KeyValueGroup, type TelemetrySnapshot } from '@mdmesh/console';
 import { renderConsole, settled, stubApi, ROLES } from '@mdmesh/console/testing';

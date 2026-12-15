@@ -1,5 +1,5 @@
 // Copyright (C) 2026 the MDMesh contributors. Licensed under the Apache License, Version 2.0.
-import { defineMessages, type MessageDescriptor } from 'react-intl';
+import { defineMessages, type MessageDescriptor } from '@mdmesh/console';
 
 export const messages: Record<string, MessageDescriptor> = defineMessages({
   title: { id: 'digiparts.audio.title', defaultMessage: 'Audio Status' },

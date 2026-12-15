@@ -1,5 +1,7 @@
 package com.mdmesh.core.kiosk
 
+import com.mdmesh.kiosk.OverlayReads
+
 import android.app.admin.DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
 import android.app.admin.DevicePolicyManager.PERMISSION_POLICY_AUTO_DENY
 import android.app.admin.DevicePolicyManager.PERMISSION_POLICY_AUTO_GRANT
@@ -22,7 +24,7 @@ class KioskGuardBaselineTest : GuardTestBase() {
             uninstallBlocked += helper
             requestUnderPolicy("com.other", camera)
         }
-        val g = KioskGuard(d, LoggedRecords(d), AGENT,
+        val g = KioskGuard(d, LoggedRecords(d), AGENT, overlays = OverlayReads.None,
             dndAppsControlHeld = { true }, externallyProtectedPackage = { it == helper },
             managed = InMemoryConfigStateStore()) { false }
         assertEquals(KioskResult.Ok, g.arm(setOf("com.kiosk")))

@@ -2,6 +2,12 @@
 // summary. Shared by the device page's configuration panel and the command history wording (deviceActivity.ts).
 import { CONFIG_FIELDS } from './configFields';
 import { isProtectedMissingApp } from './restrictionOutcome';
+import { createIntl, defineMessages, type IntlShape, type MessageDescriptor } from 'react-intl';
+
+const messages: Record<string, MessageDescriptor> = defineMessages({
+  appRestriction: { id: 'config.outcome.appRestriction', defaultMessage: 'App restriction: {packageName}' },
+});
+const english = createIntl({ locale: 'en' });
 
 /** A field's label by the key its outcome carries. */
 const FIELD_LABEL = new Map(CONFIG_FIELDS.map((f) => [f.wire ?? f.key, f.label]));
@@ -40,8 +46,10 @@ function words(key: string): string {
  * config.apply outcome key → label: `policies.usbStorage` → "USB storage", `kiosk` → "Kiosk mode", `kiosk.guard` →
  * "Kiosk protection", a server plugin's `policies.x.netaccess.blockTethering` → "netaccess: block tethering".
  */
-export function outcomeKeyLabel(key: string): string {
-  if (key.startsWith('appRestrictions.')) return `App restriction: ${key.slice('appRestrictions.'.length)}`;
+export function outcomeKeyLabel(key: string, intl: Pick<IntlShape, 'formatMessage'> = english): string {
+  if (key.startsWith('appRestrictions.')) return intl.formatMessage(messages.appRestriction, {
+    packageName: key.slice('appRestrictions.'.length),
+  });
   if (key.startsWith('appPermissions.')) {
     const rest = key.slice('appPermissions.'.length);
     const split = rest.indexOf('.android.permission.');
@@ -88,8 +96,8 @@ export function unsupportedOutcomeReason(key: string, context: OutcomeDeviceCont
 }
 
 /** Classify one outcome string from `lastCommand.detail` (proto config-apply-result). */
-export function classifyOutcome(key: string, raw: string): Outcome {
-  const label = outcomeKeyLabel(key);
+export function classifyOutcome(key: string, raw: string, intl: Pick<IntlShape, 'formatMessage'> = english): Outcome {
+  const label = outcomeKeyLabel(key, intl);
   const reasonOf = (p: string) => {
     const r = raw.slice(p.length).replace(/^[:\s]+/, '').trim();
     return r || undefined;

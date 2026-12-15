@@ -1,0 +1,1 @@
+Agent 610 (0.6.2-digiparts.8, API 35) observes Helper listener access independently; DND Helper 1.0.6 (7, API 34) relays state events. Communication schedules and the 500-event offline queue are unchanged.

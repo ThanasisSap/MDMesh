@@ -551,6 +551,9 @@ if [ -z "$BASE_URL" ]; then
 fi
 # install/lib/url.sh: http(s)://host[:port][/path]; lower-cases the scheme.
 [ "$_url_deferred" = 1 ] || mdm_check_base_url BASE_URL || exit 1
+# AGENT_ADDRESSES, or the list kept in ROOT.xml when it is unset (install/lib/url.sh): most bad values stop here, before
+# the running server stops.
+mdm_check_agent_addresses "${AGENT_ADDRESSES-$(old_root_param agent.addresses)}" "$BASE_URL" || exit 1
 
 # HTTP port Tomcat listens on. HTTP_PORT=9090 sets it. Otherwise a re-run keeps the port the install already serves on (the
 # HTTP/1.1 connector in its server.xml, read as $SVC_USER), and a fresh install takes 8080: -y takes that default, an
@@ -872,6 +875,20 @@ if [ "$DB_STATE" = seeded ]; then
   else
     SEED=no
     ok "Keeping existing data — $dc device(s), $uc user(s) preserved (code + migrations only)"
+    # Configuration names must keep the rule this release's migration enforces: checked before the server stops.
+    names=$(mdm_config_names_check server/src/main/resources/liquibase/configuration-names-check.sql) || case $? in
+      1) printf '  %s✗ %s%s\n' "$c_red" "$names" "$c_reset"
+         # The Database step gave the role a new password: give back the one the running server has in ROOT.xml.
+         _old_pw=$(old_root_param JDBC.password)
+         if [ -n "$_old_pw" ] && DB_PASSWORD=$_old_pw role_password_sql ALTER | as_postgres psql -X -q -v ON_ERROR_STOP=1 >> "$LOGFILE" 2>&1; then
+           printf '  %sThe server was not stopped or changed: rename them on Configurations, then re-run.%s\n' "$c_yel" "$c_reset"
+         else
+           printf '  %sRename them with SQL (docs/UPGRADING.md), then re-run: the running server may not reach its database.%s\n' "$c_yel" "$c_reset"
+         fi
+         exit 1 ;;
+      *) printf '  %s⚠ Couldn'\''t check configuration names (%s). The server checks them when it starts.%s\n' \
+           "$c_yel" "${names:-no answer}" "$c_reset" ;;
+    esac
   fi
 fi
 
@@ -1028,6 +1045,10 @@ if [ "$_url_deferred" = 1 ]; then
     || _fail "No valid base URL in $_old_root. The server stays down until you re-run with BASE_URL=https://mdm.example.com (your public address) set."
   info "Keeping the base URL ${BASE_URL} (read from ROOT.xml after handing the tree back)"
 fi
+# The kept AGENT_ADDRESSES list could not be checked before the stop either; ROOT.xml isn't rewritten until it passes.
+[ "$_old_root_deferred" = 0 ] \
+  || mdm_check_agent_addresses "${AGENT_ADDRESSES-$(old_root_param agent.addresses)}" "$BASE_URL" \
+  || _fail "The server stays down until you re-run with AGENT_ADDRESSES set to a valid list (empty for none)."
 if [ "$_sup_old_deferred" = 1 ]; then
   _sup_old=$(svc_cat "$SUP_ENV_LEGACY" 2>>"$LOGFILE") \
     || { _sup_old=; info "Could not read $SUP_ENV_LEGACY as $SVC_USER: the updater settings start from their defaults"; }
@@ -1134,6 +1155,8 @@ X_SMTP_FROM=$(root_param SMTP_FROM smtp.from "mdm@localhost")
 # audit log), comma-separated: env PROXY_ADDRESSES, else what ROOT.xml has (an admin may have added it by hand). A proxy
 # on this host needs no entry. Unlisted, a proxy on another host is limited as one client at sign-in.
 X_PROXY_ADDRESSES=$(root_param PROXY_ADDRESSES proxy.addresses "")
+# The addresses devices may use besides BASE_URL (AGENT_ADDRESSES), comma-separated; empty: BASE_URL only.
+X_AGENT_ADDRESSES=$(root_param AGENT_ADDRESSES agent.addresses "")
 # ROOT.xml carries the DB password, hash.secret and jwt.secretkey: tc_write makes it mode 600.
 tc_write conf/Catalina/localhost/ROOT.xml cat <<XML
 <?xml version="1.0" encoding="UTF-8"?>
@@ -1153,6 +1176,7 @@ tc_write conf/Catalina/localhost/ROOT.xml cat <<XML
     <Parameter name="usage.scenario"    value="private"/>
     <Parameter name="secure.enrollment" value="0"/>
     <Parameter name="legacy.device.api" value="${X_LEGACY_DEVICE_API}"/>
+    <Parameter name="agent.addresses"   value="${X_AGENT_ADDRESSES}"/>
     <Parameter name="hash.secret"       value="${HASH_SECRET}"/>
     <Parameter name="jwt.secretkey"     value="${JWT_SECRET}"/>
     <Parameter name="plugins.files.directory" value="${BASE_DIR}/plugins"/>
@@ -1429,12 +1453,11 @@ fi
 
 # Shared post-seed repairs (install/sql/post_seed.sql, same file setup.sh pipes in Docker) — run on
 # EVERY install/upgrade, deliberately OUTSIDE the seed gate so upgrades of older installs get them
-# too: the enrollment-settings fix (createnewdevices + a default configuration, without which every
-# /agent/v1/enroll fails) and the legacy seed-app scrub. Idempotent; no-op on an empty database.
+# too (each repair is in that file). Idempotent; no-op on an empty database.
 if mdm_post_seed install/sql/post_seed.sql 2>>"$LOGFILE"; then
-  ok "post-seed repairs applied (enrollment settings + aux-app scrub)"
+  ok "post-seed repairs applied"
 else
-  printf '  %s✗ post-seed repairs failed — device enrollment would not work. Details: %s%s\n' "$c_red" "$LOGFILE" "$c_reset"
+  printf '  %s✗ post-seed repairs failed. Details: %s%s\n' "$c_red" "$LOGFILE" "$c_reset"
   tail -n 15 "$LOGFILE" | sed "s/^/    ${c_dim}/;s/$/${c_reset}/"; exit 1
 fi
 

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { FormattedMessage } from 'react-intl';
 import type { Application } from '../../api/applications';
 import type { ConfigApp } from '../../api/configurations';
 import { DEFAULT_SEGMENTS, flagOffValue, type FieldDef } from '../../data/configFields';
@@ -125,9 +126,9 @@ export function FieldControl({ def, value, stored, onChange, disabled, labelId, 
       return (
         <Select {...aria} className="v2-cfged-ctl" value={value == null ? '' : String(value)} disabled={disabled}
           onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}>
-          <option value="">None</option>
+          <option value=""><FormattedMessage id="configs.helper.none" defaultMessage="None" /></option>
           {apps.filter((app) => app.pkg === 'com.mdmesh.dndhelper').map((app) => (
-            <option key={app.id} value={String(app.id)}>{app.name} ({app.version ?? 'latest'})</option>
+            <option key={app.id} value={String(app.id)}>{app.name} ({app.version ?? <FormattedMessage id="configs.helper.latest" defaultMessage="latest" />})</option>
           ))}
         </Select>
       );

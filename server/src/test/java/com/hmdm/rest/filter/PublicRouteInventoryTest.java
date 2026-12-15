@@ -206,7 +206,7 @@ public class PublicRouteInventoryTest {
     /** The paths the Caddyfile's {@code handle <path>} blocks send to the supervisor. */
     static List<String> edgeSupervisorPaths(String caddyfile) {
         List<String> out = new ArrayList<>();
-        Matcher m = SUPERVISOR_HANDLE.matcher(caddyfile);
+        Matcher m = SUPERVISOR_HANDLE.matcher(caddyfile.replace("\r\n", "\n"));
         while (m.find()) {
             if (m.group(2).contains("reverse_proxy supervisor:9000")) {
                 out.add(m.group(1));

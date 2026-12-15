@@ -72,6 +72,8 @@ cp -R -- "$REPO/setup.sh" "$REPO/quickstart.sh" "$REPO/install" "$REPO/docker-co
 # setup.sh asks it, over an install, whether the database still has to move to PostgreSQL 18 (it wants the clone's
 # docker-compose.yml there).
 mkdir -p "$O/scripts"; cp -- "$REPO/scripts/pg-upgrade-18.sh" "$O/scripts/"; cp -- "$REPO/docker-compose.yml" "$O/"
+# And whether its configuration names keep the rule this release's migration enforces.
+L=server/src/main/resources/liquibase; mkdir -p "$O/$L"; cp -- "$REPO/$L/configuration-names-check.sql" "$O/$L/"
 cp -- "$WORK/k.pub" "$O/release/minisign.pub"
 # The fixture's setup.sh looks for a native install in $WORK/native-tc instead of /opt/mdmesh-tc (the native tests
 # below create it). The shipped one must keep the real path: a typo there would hide every native install.
@@ -425,6 +427,25 @@ for c in nosig:"has a published, signed manifest" otherkey:"is not signed by the
   clone "bad-${c%%:*}"
   expect_refused "bad-${c%%:*}" "${c%%:*}" "a release with ${c%%:*}" "${c#*:}"
 done
+# The same on an OpenSSL 1.1.1 host (tests/lib/openssl-111-stub.sh), where minisign checks the signature: a good one
+# verifies, another key's or a changed manifest is refused. Without minisign as well, it stops at once, naming minisign.
+mkdir -p "$WORK/stubs-111"; cp -- "$REPO/tests/lib/openssl-111-stub.sh" "$WORK/stubs-111/openssl"; chmod +x "$WORK/stubs-111/openssl"
+nopath "$WORK/bin-nominisign" minisign
+O111=(PATH="$WORK/stubs:$WORK/stubs-111:$PATH" STUB_OPENSSL="$(command -v openssl)")
+clone o111
+upd o111 ok "${O111[@]}" MDMESH_DRY_RUN=1 --
+{ [ "$RC" = 0 ] && grep -q 'v9.1.0 verifies' "$WORK/out"; } || { fail "--update on OpenSSL 1.1.1 does not verify a good release with minisign"; show; }
+ok
+for c in otherkey tampered; do
+  clone "o111-$c"
+  expect_refused_env "o111-$c" "$c" "on OpenSSL 1.1.1, a release with $c" "is not signed by the release key" "${O111[@]}"
+done
+clone o111-none
+upd o111-none ok PATH="$WORK/stubs:$WORK/stubs-111:$WORK/bin-nominisign" STUB_OPENSSL="$(command -v openssl)" --
+{ [ "$RC" != 0 ] && head_is o111-none "$cmain" && grep -qF 'openssl 3.0+ or minisign' "$WORK/out" \
+  && grep -qF 'apt-get install minisign' "$WORK/out" && ! grep -q 'Looking up' "$WORK/out"; } \
+  || { fail "--update on OpenSSL 1.1.1 without minisign does not stop at once naming minisign"; show; }
+ok
 
 # Behind your own proxy (0.6.0 on), never to a release before 0.6.0, --allow-downgrade or not, dry run or not: that
 # release's setup.sh and edge don't know the mode. An origin whose only release is v0.5.9; the same move without the
@@ -588,6 +609,27 @@ bk_clone bk-pgfail-novol 9.0.0; bk_upd bk-pgfail-novol PGDATA_VOL= PG14=fail
 { [ "$(bk_steps)" = "up " ] && grep -qF 'but this install has no pgdata volume: nothing to move' "$WORK/out"; } \
   || { fail "--update with a check that can't tell and no pgdata volume does not say so and go on"; show; }
 ok
+# Configuration names that break the rule (configuration-names-check.sql, psql exit 3): the run stops before the dump,
+# up or .env, showing psql's message without its prefixes, its CONTEXT line or control bytes. A check that can't run
+# (postgres doesn't answer) says so and goes on: the server's migration checks again.
+bk_clone bk-cfgnames 9.0.0; before=$(cat "$WORK/bk-cfgnames/.env")
+bk_upd bk-cfgnames PGDATA_VOL=mdmesh_pgdata STUB_NAMES=dup
+{ [ "$RC" = 1 ] && [ -z "$(bk_steps)" ] \
+  && grep -qF 'Configurations were not changed: some have the same name. Acme: #12 "Kiosk", #31 "[2Jkiosk ".' "$WORK/out" \
+  && ! grep -qE 'CONTEXT|psql:' "$WORK/out" && ! grep -qF $'\033[2J' "$WORK/out" \
+  && grep -qF 'The install was not changed: it still runs 9.0.0. This clone is on 9.1.0' "$WORK/out" \
+  && [ "$(cat "$WORK/bk-cfgnames/.env")" = "$before" ] && [ ! -e "$WORK/bk-cfgnames/backups" ]; } \
+  || { fail "--update over duplicate configuration names does not stop before the dump, up and .env, listing them"; show; }
+ok
+# More groups than the check lists, with long names: the stop still says how many more there are.
+bk_clone bk-cfgnames-many 9.0.0; bk_upd bk-cfgnames-many PGDATA_VOL=mdmesh_pgdata STUB_NAMES=many
+{ [ "$RC" = 1 ] && [ -z "$(bk_steps)" ] && grep -qF '#120 "' "$WORK/out" && grep -qF '; and 3 more.' "$WORK/out"; } \
+  || { fail "--update over more duplicate names than the check lists does not say how many more"; show; }
+ok
+bk_clone bk-cfgnames-down 9.0.0; bk_upd bk-cfgnames-down PGDATA_VOL=mdmesh_pgdata STUB_NAMES=down
+{ [ "$(bk_steps)" = "dump up " ] && grep -qF "Couldn't check configuration names before the update" "$WORK/out"; } \
+  || { fail "--update with a names check that can't run does not say so and go on"; show; }
+ok
 # PostgreSQL 18's data on a directory instead of pgdata18 (an install moved by hand, as the script's stop asks): the
 # check has nothing for the script, and the run goes on.
 bk_clone bk-pg18bind 9.0.0; bk_upd bk-pg18bind PGDATA_VOL=mdmesh_pgdata PG18_BIND=1
@@ -625,5 +667,5 @@ ok
 TREE=$(git -c safe.directory='*' -C "$REPO" describe --always --dirty 2>&1) || TREE='?'
 TREE="$REPO at $TREE"
 if [ "$FAILS" != 0 ]; then echo "setup --update: $FAILS failure(s) ($TREE)" >&2; exit 1; fi
-if [ "$CHECKS" -lt 84 ]; then echo "setup --update: only $CHECKS checks ran, expected at least 84 ($TREE)" >&2; exit 1; fi
+if [ "$CHECKS" -lt 86 ]; then echo "setup --update: only $CHECKS checks ran, expected at least 86 ($TREE)" >&2; exit 1; fi
 echo "setup --update: all $CHECKS checks passed ($TREE)"

@@ -1,0 +1,1 @@
+DigiParts Agent 614 and Server/Web 0.6.4-digiparts.3 add selected-device RustDesk password management with encrypted delivery, per-device outcomes and bounded retries, plus employee-approved, expiring remote support requests. RustDesk status shows its original capture time.

@@ -25,7 +25,8 @@ class AppRestrictionsTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val dpm = context.getSystemService(DevicePolicyManager::class.java)
     private val admin = ComponentName(context, "AdminReceiver")
-    private val restrictions = AppRestrictions(context, DpmHandle(dpm, admin))
+    private val handle = DpmHandle(dpm, admin, context.getSystemService(android.os.UserManager::class.java))
+    private val restrictions = AppRestrictions(context, handle)
 
     @Before fun setup() {
         context.getSharedPreferences("mdm_app_restrictions", 0).edit().clear().commit()
@@ -44,7 +45,7 @@ class AppRestrictionsTest {
             override fun drain(max: Int) = emptyList<TelemetryEventDto>()
             override fun restore(events: List<TelemetryEventDto>) = Unit
         }
-        val controller = AppRestrictions(context, DpmHandle(dpm, admin), events = sink)
+        val controller = AppRestrictions(context, handle, events = sink)
         controller.apply(mapOf(pkg to "block"))
         controller.apply(mapOf(pkg to "block"))
         controller.apply(mapOf(pkg to "hide"))
@@ -70,7 +71,7 @@ class AppRestrictionsTest {
         })
         val first = restrictions.apply(mapOf(pkg to "hide"))
         assertEquals("applied", first["appRestrictions.$pkg"])
-        val restored = AppRestrictions(context, DpmHandle(dpm, admin))
+        val restored = AppRestrictions(context, handle)
         assertEquals("applied", restored.apply(emptyMap())["appRestrictions.$pkg"])
     }
 
@@ -104,7 +105,7 @@ class AppRestrictionsTest {
             applicationInfo = ApplicationInfo().apply { packageName = pkg }
         })
         var protected = false
-        val control = AppRestrictions(context, DpmHandle(dpm, admin)) { protected }
+        val control = AppRestrictions(context, handle) { protected }
         assertEquals("applied", control.apply(mapOf(pkg to "block"))["appRestrictions.$pkg"])
         protected = true
         assertTrue(control.apply(mapOf(pkg to "block")).getValue("appRestrictions.$pkg").startsWith("failed"))
@@ -178,7 +179,7 @@ class AppRestrictionsTest {
         val result = restrictions.apply(emptyMap())
         assertTrue(result.getValue("appRestrictions.$pkg").startsWith("failed"))
         assertTrue(prefs.getStringSet("blocks", emptySet())!!.contains(pkg))
-        val restored = AppRestrictions(context, DpmHandle(dpm, admin))
+        val restored = AppRestrictions(context, handle)
         assertTrue(restored.apply(emptyMap()).getValue("appRestrictions.$pkg").startsWith("failed"))
         assertTrue(prefs.getStringSet("blocks", emptySet())!!.contains(pkg))
     }
@@ -187,7 +188,7 @@ class AppRestrictionsTest {
         val pkg = "com.example.missing"
         val prefs = context.getSharedPreferences("mdm_app_restrictions", 0)
         prefs.edit().putStringSet("blocks", setOf(pkg)).commit()
-        val control = AppRestrictions(context, DpmHandle(dpm, admin)) { true }
+        val control = AppRestrictions(context, handle) { true }
         val result = control.apply(mapOf(pkg to "block"))
         assertTrue(result.getValue("appRestrictions.$pkg").startsWith("failed"))
         assertTrue(prefs.getStringSet("blocks", emptySet())!!.contains(pkg))
@@ -201,7 +202,7 @@ class AppRestrictionsTest {
         })
         val prefs = context.getSharedPreferences("mdm_app_restrictions", 0)
         prefs.edit().putStringSet("blocks", setOf(pkg)).commit()
-        val restored = AppRestrictions(context, DpmHandle(dpm, admin))
+        val restored = AppRestrictions(context, handle)
         assertEquals("applied", restored.apply(mapOf(pkg to "block"))["appRestrictions.$pkg"])
         assertTrue(dpm.isPackageSuspended(admin, pkg))
         assertEquals("applied", restored.apply(emptyMap())["appRestrictions.$pkg"])

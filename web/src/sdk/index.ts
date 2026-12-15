@@ -168,3 +168,7 @@ export {
   IconWarning,
 } from '../ui/icons';
 export type { IconProps } from '../ui/icons';
+
+// ---- translation (same provider as the console) ----
+export { FormattedMessage, IntlProvider, useIntl, defineMessages } from 'react-intl';
+export type { MessageDescriptor } from 'react-intl';

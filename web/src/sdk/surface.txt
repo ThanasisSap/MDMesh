@@ -19,6 +19,7 @@ value ErrorState
 value Eyebrow
 value Field
 value FieldRow
+value FormattedMessage
 value Grid
 value GridCell
 value IconAlert
@@ -76,6 +77,7 @@ value IconTrash
 value IconUpload
 value IconWarning
 value Input
+value IntlProvider
 value KeyValueGroup
 value KeyValueList
 value Link
@@ -113,10 +115,12 @@ value TriState
 value apiClient
 value configSection
 value defineExtension
+value defineMessages
 value lazyComponent
 value paths
 value useCurrentUser
 value useDevice
+value useIntl
 value useLocation
 value useNavigate
 value useParams
@@ -170,6 +174,7 @@ type ListRows
 type MenuEntry
 type MenuItem
 type MenuProps
+type MessageDescriptor
 type NavItemContribution
 type OverviewCardContribution
 type QueueCommandRequest
@@ -381,5 +386,7 @@ token --weight-regular
 token --weight-semibold
 token --z-drawer
 token --z-overlay
+token --z-skip
 token --z-sticky
 token --z-toast
+token --z-tooltip

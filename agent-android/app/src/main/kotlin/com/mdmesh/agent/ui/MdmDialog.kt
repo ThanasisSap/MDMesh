@@ -83,6 +83,9 @@ class MdmDialog private constructor(
 
     override fun setOnDismiss(listener: () -> Unit) = alert.setOnDismissListener { listener() }
 
+    /** User cancellation, distinct from a lifecycle dismissal or a confirmed action. */
+    fun setOnCancel(listener: () -> Unit) = alert.setOnCancelListener { listener() }
+
     /** The body's idle timer, if it has one (the exit PIN sets it). */
     internal var idle: IdleTimer? = null
 

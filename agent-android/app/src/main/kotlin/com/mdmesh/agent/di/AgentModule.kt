@@ -13,6 +13,7 @@ import com.mdmesh.core.capability.CapabilityCollector
 import com.mdmesh.core.capability.CapabilitySource
 import com.mdmesh.core.command.CommandDispatcher
 import com.mdmesh.core.command.CommandHandler
+import com.mdmesh.core.command.DeviceReboot
 import com.mdmesh.core.action.AlertNotifier
 import com.mdmesh.core.action.ResetPasswordTokenStore
 import com.mdmesh.core.action.RingController
@@ -35,6 +36,7 @@ import com.mdmesh.core.command.handlers.DeviceWipeHandler
 import com.mdmesh.core.command.handlers.DpmWipeTarget
 import com.mdmesh.core.config.ConfigApplier
 import com.mdmesh.core.config.AppRestrictions
+import com.mdmesh.core.config.standardSections
 import com.mdmesh.core.location.LocationModeStore
 import com.mdmesh.core.power.PowerModeStore
 import com.mdmesh.core.command.handlers.KioskClearPinLockoutHandler
@@ -52,10 +54,13 @@ import com.mdmesh.core.command.handlers.PolicyApplyHandler
 import com.mdmesh.core.device.AppInventoryCollector
 import com.mdmesh.core.device.HardwareIdCollector
 import com.mdmesh.core.sync.HardwareIdSource
+import com.mdmesh.core.sync.KioskGuardWorker
 import com.mdmesh.core.sync.LastCheckIn
+import com.mdmesh.core.sync.PendingResults
 import com.mdmesh.core.sync.SharedPrefsLastCheckIn
 import com.mdmesh.core.sync.WipeHoldExpiryWorker
 import com.mdmesh.core.install.InstallManager
+import com.mdmesh.core.install.PendingInstalls
 import com.mdmesh.core.state.DeviceStateCollector
 import com.mdmesh.core.state.DeviceStateSource
 import com.mdmesh.core.store.ConfigStateStore
@@ -82,6 +87,7 @@ import com.mdmesh.kiosk.FaultStore
 import com.mdmesh.kiosk.KioskController
 import com.mdmesh.kiosk.DpmKioskGuardControl
 import com.mdmesh.kiosk.LockTaskKioskController
+import com.mdmesh.kiosk.OverlayAccess
 import com.mdmesh.kiosk.PinAttemptStore
 import com.mdmesh.kiosk.SharedPrefsFaultStore
 import com.mdmesh.kiosk.SharedPrefsPinAttemptStore
@@ -91,7 +97,9 @@ import com.mdmesh.oem.OemAdapter
 import com.mdmesh.policy.CapabilityRegistry
 import com.mdmesh.policy.AppRuntimePermissions
 import com.mdmesh.policy.DeviceOwnerAppRuntimePermissions
+import com.mdmesh.policy.DpmRestrictionAccess
 import com.mdmesh.policy.PermissionGrantLock
+import com.mdmesh.policy.RestrictionAccess
 import com.mdmesh.policy.factoryreset.FactoryResetPolicy
 import com.mdmesh.policy.factoryreset.FactoryResetWipeHold
 import com.mdmesh.policy.factoryreset.SharedPrefsWipeHoldStore
@@ -127,19 +135,30 @@ object AgentModule {
     @Singleton
     fun provideDpmHandle(@ApplicationContext context: Context): DpmHandle {
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-        return DpmHandle(dpm = dpm, admin = AdminReceiver.componentName(context))
+        return DpmHandle(
+            dpm = dpm,
+            admin = AdminReceiver.componentName(context),
+            users = context.getSystemService(UserManager::class.java),
+        )
     }
+
+    @Provides
+    @Singleton
+    fun provideRestrictionAccess(@ApplicationContext context: Context, handle: DpmHandle): RestrictionAccess =
+        DpmRestrictionAccess(handle, context.getSystemService(UserManager::class.java))
 
     @Provides
     @Singleton
     fun provideCapabilityRegistry(
         @ApplicationContext context: Context,
         handle: DpmHandle,
+        restrictions: RestrictionAccess,
         wipeHold: FactoryResetWipeHold,
         guard: KioskGuard,
     ): CapabilityRegistry =
         CapabilityRegistry(
-            handle, AndroidWifiRadio.from(context), SharedPrefsWifiRadioOffState(context), wipeHold, kioskHold = guard,
+            handle, restrictions, AndroidWifiRadio.from(context), SharedPrefsWifiRadioOffState(context), wipeHold,
+            kioskHold = guard,
         )
 
     /**
@@ -160,7 +179,7 @@ object AgentModule {
     ): KioskGuard {
         fun configured() = configStore.delivered ?: configStore.load()
         return KioskGuard(
-            DpmKioskGuardControl(context, handle.dpm, handle.admin), records,
+            DpmKioskGuardControl(context, handle.writes), records,
             ownPackage = context.packageName,
             factoryResetSetting = { configured()?.policies?.get(FactoryResetPolicy.CAPABILITY_KEY) },
             permissionRules = {
@@ -174,6 +193,7 @@ object AgentModule {
                 configured()?.dndProtection?.enabled == true },
             externallyProtectedPackage = { pkg -> pkg == com.mdmesh.agent.admin.HelperProtection.PACKAGE &&
                 context.getSharedPreferences("helper_protection", Context.MODE_PRIVATE).getBoolean("enabled", false) },
+            overlays = OverlayAccess(context),
             managed = configStore,
             isLockTaskActive = { controller.isLocked(context) },
         )
@@ -303,9 +323,9 @@ object AgentModule {
 
     @Provides
     @IntoSet
-    fun providePolicyApplyHandler(registry: CapabilityRegistry): CommandHandler =
+    fun providePolicyApplyHandler(registry: CapabilityRegistry, applier: ConfigApplier): CommandHandler =
         // A function, not a map: the toggles are resolved per command (Device Owner arrives after process start, #76).
-        PolicyApplyHandler(registry::togglePolicies)
+        PolicyApplyHandler(registry::togglePolicies) { apply -> applier.exclusive(apply) }
 
     @Provides
     @Singleton
@@ -319,7 +339,7 @@ object AgentModule {
     @Provides
     @Singleton
     fun provideKioskController(handle: DpmHandle): KioskController =
-        LockTaskKioskController(handle.dpm, handle.admin)
+        LockTaskKioskController(handle.writes)
 
     @Provides
     @Singleton
@@ -431,6 +451,7 @@ object AgentModule {
             bootId = { Boot.count(context) },
             userSetup = userSetup,
             guard = guard,
+            queueNet = { KioskGuardWorker.queueNet(context) },
             isLockTaskActive = { kiosk.isLocked(context) },
         )
     }
@@ -446,8 +467,8 @@ object AgentModule {
 
     @Provides
     @IntoSet
-    fun provideDeviceRebootHandler(handle: DpmHandle): CommandHandler =
-        DeviceRebootHandler(handle)
+    fun provideDeviceRebootHandler(handle: DpmHandle, pending: PendingResults): CommandHandler =
+        DeviceRebootHandler(DeviceReboot(handle), pending::addNow)
 
     @Provides
     @IntoSet
@@ -487,15 +508,15 @@ object AgentModule {
     @IntoSet
     @Suppress("LongParameterList") // Hilt's explicit bindings keep this wiring auditable.
     fun provideWipeHandler(
-        @ApplicationContext context: Context,
         handle: DpmHandle,
+        restrictions: RestrictionAccess,
         applier: ConfigApplier,
         wipeHold: FactoryResetWipeHold,
         configStore: ConfigStateStore,
         kiosk: KioskApplier,
     ): CommandHandler =
         DeviceWipeHandler(
-            DpmWipeTarget(handle, context.getSystemService(UserManager::class.java)),
+            DpmWipeTarget(handle, restrictions),
             wipeHold,
             markConfigStale = configStore::markStale,
             // No apply and no kiosk guard step (which sets Factory reset: Block in kiosk) between the lift and the wipe
@@ -541,21 +562,29 @@ object AgentModule {
         events: com.mdmesh.core.telemetry.EventLog,
         guard: KioskGuard,
         controller: KioskController,
+        installs: PendingInstalls,
         configResults: com.mdmesh.core.config.ConfigResultStore,
-    ): ConfigApplier = ConfigApplier(registry::togglePolicies, kiosk, location::set, store,
-        setPowerMode = power::set, appPermissions = appPermissions, grantLock = grantLock, userSetup = userSetup,
-        appRestrictions = AppRestrictions(context, handle, events = events), onResult = { configResults.save(it) }, applyDndProtection = { policy ->
-            com.mdmesh.agent.dnd.DndAppsControl(context, guard) { controller.isLocked(context) }.apply(policy.enabled)
-            val mode = if (policy.enabled) com.mdmesh.agent.dnd.HelperPolicy.Mode.ENABLED
-                else com.mdmesh.agent.dnd.HelperPolicy.Mode.DISABLED
-            val result = helper.approve(com.mdmesh.agent.dnd.HelperPolicy(mode, policy.url, policy.versionCode, policy.sha256))
-            when (result.state) {
-                "error" -> com.mdmesh.proto.ConfigOutcome.failed(result.error ?: "Helper error")
-                "access_required" -> com.mdmesh.proto.ConfigOutcome.deferred("access_required")
-                "starting" -> com.mdmesh.proto.ConfigOutcome.deferred("Helper starting or DND still active")
-                else -> com.mdmesh.proto.ConfigOutcome.APPLIED
-            }
-        })
+    ): ConfigApplier = ConfigApplier(registry::togglePolicies, kiosk, store,
+        standardSections(location::set, power::set, store, appPermissions, grantLock, installs), userSetup,
+        digiParts = com.mdmesh.core.config.DigiPartsConfig(
+            appRestrictions = AppRestrictions(context, handle, events = events),
+            onResult = configResults::save, onPackageResult = configResults::updatePackage,
+            applyDndProtection = { policy ->
+                com.mdmesh.agent.dnd.DndAppsControl(context, guard) { controller.isLocked(context) }.apply(policy.enabled)
+                val mode = if (policy.enabled) com.mdmesh.agent.dnd.HelperPolicy.Mode.ENABLED
+                    else com.mdmesh.agent.dnd.HelperPolicy.Mode.DISABLED
+                val result = helper.approve(com.mdmesh.agent.dnd.HelperPolicy(
+                    mode, policy.url, policy.versionCode, policy.sha256,
+                ))
+                when (result.state) {
+                    "error" -> com.mdmesh.proto.ConfigOutcome.failed(result.error ?: "Helper error")
+                    "access_required" -> com.mdmesh.proto.ConfigOutcome.deferred("access_required")
+                    "starting" -> com.mdmesh.proto.ConfigOutcome.deferred("Helper starting or DND still active")
+                    else -> com.mdmesh.proto.ConfigOutcome.APPLIED
+                }
+            },
+        ),
+    )
 
     /** The one lock for both writers of per-app grant states: the configuration's rules and the kiosk guard. */
     @Provides

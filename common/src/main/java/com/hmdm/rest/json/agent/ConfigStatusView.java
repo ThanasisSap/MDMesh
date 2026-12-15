@@ -22,6 +22,12 @@ public class ConfigStatusView {
     private Long appliedAt;
     private boolean inSync;
     private boolean supported;
+    /**
+     * The device applied all of its configuration but the app permission rules, which its agent can't apply (it
+     * doesn't advertise {@code app.runtimePermissions}): it stays out of sync until an agent that can runs on it.
+     * False otherwise.
+     */
+    private boolean appPermissionsUnsupported;
     private LastCommand lastCommand;
     /** Latest complete device-side apply for the current revision, when the agent reports it. */
     private com.fasterxml.jackson.databind.JsonNode liveOutcomes;
