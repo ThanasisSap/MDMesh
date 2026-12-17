@@ -18,6 +18,10 @@ public interface OperationMapper {
     @Select("SELECT kind, action, state, attempts, updatedAt, expiresAt FROM plugin_digiparts_rustdesk_operations WHERE deviceId=#{id} ORDER BY kind")
     List<Operation> status(@Param("id") int id);
 
+    /** Fleet view reads only non-secret operation metadata. */
+    @Select("SELECT deviceId, kind, action, state, attempts, updatedAt, expiresAt FROM plugin_digiparts_rustdesk_operations WHERE kind='password'")
+    List<Operation> allPasswordStatuses();
+
     // Serialize replacement, delivery and acknowledgement even before the first operation row exists.
     @Select("SELECT id FROM devices WHERE id=#{id} FOR UPDATE")
     Integer lockDevice(@Param("id") int id);

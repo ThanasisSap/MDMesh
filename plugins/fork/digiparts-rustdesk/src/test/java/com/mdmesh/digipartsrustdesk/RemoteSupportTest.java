@@ -23,6 +23,11 @@ public class RemoteSupportTest {
             return result;
         }
         public List<Operation> status(int id) { return lock(id); }
+        public List<Operation> allPasswordStatuses() {
+            List<Operation> result = new ArrayList<>();
+            for (Operation op : rows.values()) if ("password".equals(op.kind)) result.add(op);
+            return result;
+        }
         public Integer lockDevice(int id) { return id; }
     };
     private final SecretBox box = new SecretBox() {
@@ -173,6 +178,48 @@ public class RemoteSupportTest {
             woken.clear();
             assertEquals("OK", resource.support(1).getStatus().toString());
             assertEquals(Arrays.asList("test-1"), woken);
+        } finally { SecurityContext.release(); }
+    }
+    @Test public void fleetUsesLastTelemetrySeparatesUnknownAndCountsOutsideThePage() throws Exception {
+        Device installed = device(1); installed.setDescription("Desk"); installed.setLastUpdate(NOW);
+        Device missing = device(2); missing.setLastUpdate(NOW - 300000);
+        com.hmdm.persistence.DeviceDAO devices = new com.hmdm.persistence.DeviceDAO(
+                null, null, com.google.inject.Guice.createInjector(), null, 0) {
+            public com.hmdm.rest.json.PaginatedData<Device> getAllDevices(com.hmdm.persistence.domain.DeviceSearchRequest r) {
+                assertEquals(200, r.getPageSize());
+                return new com.hmdm.rest.json.PaginatedData<>(Arrays.asList(installed, missing), 2);
+            }
+        };
+        com.hmdm.persistence.domain.DeviceState state = new com.hmdm.persistence.domain.DeviceState();
+        state.setTelemetry("{\"rustDesk\":{\"capturedAt\":999999,\"installed\":true,\"id\":\"rd-1\",\"versionName\":\"1.5.5-digiparts.6\",\"permanentPasswordState\":\"unknown\"}}");
+        state.setTelemetryAt(NOW);
+        com.hmdm.persistence.domain.DeviceState absent = new com.hmdm.persistence.domain.DeviceState();
+        absent.setTelemetry("{\"rustDesk\":{\"capturedAt\":999999,\"installed\":false}}"); absent.setTelemetryAt(NOW);
+        com.hmdm.persistence.AgentCommandDAO commands = new com.hmdm.persistence.AgentCommandDAO(null, null, null, null) {
+            public String getDeviceSecretHash(String number) { return "hash"; }
+            public com.hmdm.persistence.domain.DeviceState getState(String number) { return "test-1".equals(number) ? state : absent; }
+        };
+        Operation pending = new Operation(); pending.deviceId = 1; pending.kind = "password"; pending.action = "set"; pending.state = "applying"; pending.updatedAt = NOW;
+        mapper.save(pending);
+        RemoteSupportResource resource = new RemoteSupportResource(devices, null, commands, null, service, number -> {});
+        User user = new User(); user.setId(9); user.setCustomerId(1);
+        com.hmdm.persistence.domain.UserRole role = new com.hmdm.persistence.domain.UserRole();
+        com.hmdm.persistence.domain.UserRolePermission permission = new com.hmdm.persistence.domain.UserRolePermission(); permission.setName(RemoteSupportResource.PERMISSION);
+        role.setPermissions(Arrays.asList(permission)); user.setUserRole(role); SecurityContext.init(user);
+        try {
+            javax.servlet.http.HttpServletResponse response = response();
+            com.hmdm.rest.json.Response result = resource.fleet(null, null, null, null, null, null, null, 1, 1, response);
+            assertEquals("OK", result.getStatus().toString());
+            Map<?,?> payload = (Map<?,?>) result.getData();
+            Map<?,?> counts = (Map<?,?>) payload.get("counts");
+            assertEquals(2L, counts.get("total")); assertEquals(1L, counts.get("passwordUnknown"));
+            assertEquals(1L, counts.get("withoutRustDesk")); assertEquals(1L, counts.get("pendingCommands"));
+            List<?> items = (List<?>) payload.get("items"); assertEquals(1, items.size());
+            Map<?,?> row = (Map<?,?>) items.get(0);
+            assertEquals("unknown", row.get("permanentPasswordState")); assertEquals("applying", row.get("commandState"));
+            assertEquals("rd-1", row.get("rustDeskId")); assertTrue(Boolean.TRUE.equals(row.get("statusStale")));
+            String json = new ObjectMapper().writeValueAsString(result);
+            assertFalse(json.contains(PASSWORD)); assertFalse(json.contains("ciphertext"));
         } finally { SecurityContext.release(); }
     }
     @Test public void forgedDeviceCredentialCannotReadOrAcknowledgeAnything() {

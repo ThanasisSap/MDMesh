@@ -40,7 +40,7 @@ describe('RustDesk Status', () => {
   it('supports older agents without RustDesk telemetry', () => {
     show({ dynamic: { batteryPct: 80 } });
 
-    expect(screen.getAllByText('Not reported')).toHaveLength(3);
+    expect(screen.getAllByText('Not reported')).toHaveLength(4);
     expect(screen.getByText('Not available')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
   });
@@ -67,6 +67,12 @@ describe('RustDesk Status', () => {
     });
 
     expect(screen.getByText('Active (last reported)')).toBeTruthy();
+  });
+
+  it('keeps unknown permanent password state distinct from not set', () => {
+    show({ rustDesk: { capturedAt: 1234, installed: true, permanentPasswordState: 'unknown' } });
+    expect(screen.getByText('Unknown')).toBeTruthy();
+    expect(screen.queryByText('Not set')).toBeNull();
   });
 
   it('copies the RustDesk ID', async () => {

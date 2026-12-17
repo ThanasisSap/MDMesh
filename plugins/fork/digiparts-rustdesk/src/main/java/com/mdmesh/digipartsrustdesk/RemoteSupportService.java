@@ -18,6 +18,8 @@ public class RemoteSupportService {
     private final SecretBox box;
     @Inject public RemoteSupportService(OperationMapper mapper, SecretBox box) { this.mapper = mapper; this.box = box; }
 
+    public List<Operation> passwordStatuses() { return mapper.allPasswordStatuses(); }
+
     static void validatePassword(String password) {
         if (password == null || password.length() < 8 || password.length() > 256)
             throw new IllegalArgumentException("Password must contain 8–256 UTF-16 units");

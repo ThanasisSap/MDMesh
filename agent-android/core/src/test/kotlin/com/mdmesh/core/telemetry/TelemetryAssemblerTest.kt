@@ -74,6 +74,9 @@ class TelemetryAssemblerTest {
             id = "123456789",
             isReady = true,
             isCapturing = false,
+            versionName = "1.5.5-digiparts.6",
+            versionCode = 155006,
+            permanentPasswordState = "set",
         )
 
         val audioStatus = com.mdmesh.proto.AudioStatus(

@@ -27,7 +27,14 @@ afterwards. A database restore needs the key corresponding to its outstanding ci
 
 ## Administrator workflow
 
-Settings → RustDesk permanent password provides device search, explicit selection and set/change/revoke.
+The RustDesk fleet page provides authorized-device search, filters, counters, pagination and explicit selection;
+the existing Settings → RustDesk permanent password section remains available. The fleet view uses stored telemetry
+for the last confirmed state and reports its check time separately from the password operation state. Offline and
+stale are displayed independently; older agents or APKs without password-state support report Unknown. Unknown is
+never counted or displayed as Not set. Password actions require confirmation and use the same existing encrypted
+operation endpoint as Settings.
+
+The existing Settings → RustDesk permanent password section provides device search, explicit selection and set/change/revoke.
 Selections persist across searches and are displayed before submission. Only enrolled, accessible,
 non-wiped devices are accepted, up to 500. Any inaccessible selection refuses the whole operation
 before writes. Re-enter the desired password to retry a terminal failure or add devices later.

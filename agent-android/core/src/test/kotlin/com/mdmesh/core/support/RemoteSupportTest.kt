@@ -47,9 +47,13 @@ class RemoteSupportTest {
         var extras: Bundle? = null
         var arg: String? = null
         var applied = true
+        var state: String? = "not_set"
         override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
             this.method = method; this.arg = arg; this.extras = extras?.let { Bundle(it) }
-            return Bundle().apply { putBoolean("applied", applied) }
+            return Bundle().apply {
+                putBoolean("applied", applied)
+                state?.let { putString("state", it) }
+            }
         }
         override fun onCreate() = true
         override fun query(
@@ -79,6 +83,19 @@ class RemoteSupportTest {
         provider.applied = true
         assertEquals("applied", management.apply(SupportDelivery("rev", action = "clear")))
         assertEquals("clearPermanentPassword", provider.method); assertNull(provider.extras); assertNull(provider.arg)
+    }
+    @Test fun readsOnlyNormalizedPermanentPasswordStateAndHandlesLegacyProvider() {
+        assertEquals("not_set", management.permanentPasswordState())
+        assertEquals("getPermanentPasswordState", provider.method)
+        assertNull(provider.extras); assertNull(provider.arg)
+        provider.state = "set"
+        assertEquals("set", management.permanentPasswordState())
+        provider.state = "secret-or-unknown"
+        assertEquals("unknown", management.permanentPasswordState())
+        provider.state = null
+        assertEquals("unknown", management.permanentPasswordState())
+        permission = PackageManager.PERMISSION_DENIED
+        assertEquals("unknown", management.permanentPasswordState())
     }
     @Test fun rejectsInvalidPasswordsMissingPermissionAndV2() {
         assertEquals("unsupported", management.apply(SupportDelivery("rev", action = "set", password = "short")))

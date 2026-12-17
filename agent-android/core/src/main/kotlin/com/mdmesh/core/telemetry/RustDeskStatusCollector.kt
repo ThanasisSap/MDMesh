@@ -21,16 +21,15 @@ class RustDeskStatusCollector @Inject constructor(
     fun collect(): RustDeskStatus? {
         val capturedAt = System.currentTimeMillis()
 
-        val installed = try {
+        val packageInfo = try {
             context.packageManager.getPackageInfo(PACKAGE, 0)
-            true
         } catch (_: PackageManager.NameNotFoundException) {
-            false
+            null
         } catch (_: RuntimeException) {
             return null
         }
 
-        if (!installed) {
+        if (packageInfo == null) {
             return RustDeskStatus(
                 capturedAt = capturedAt,
                 installed = false,
@@ -71,10 +70,13 @@ class RustDeskStatusCollector @Inject constructor(
         return RustDeskStatus(
             capturedAt = capturedAt,
             installed = true,
+            versionName = packageInfo.versionName,
+            versionCode = if (android.os.Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong(),
             id = id,
             isReady = status?.first,
             isCapturing = status?.second,
             managementSupported = management.supported(),
+            permanentPasswordState = management.permanentPasswordState(),
         )
     }
 }

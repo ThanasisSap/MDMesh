@@ -23,6 +23,9 @@ data class RustDeskStatus(
     val isReady: Boolean? = null,
     val isCapturing: Boolean? = null,
     val managementSupported: Boolean? = null,
+    val versionName: String? = null,
+    val versionCode: Long? = null,
+    val permanentPasswordState: String? = null,
 )
 /** Read-only AudioManager snapshot. [capturedAt] is device capture time, in epoch milliseconds. */
 @Serializable

@@ -72,6 +72,8 @@ export function rustDeskItems({
       label: 'RustDesk ID',
       value: <RustDeskId value={rustDesk?.id} />,
     },
+    { key: 'version', label: 'RustDesk version', value: typeof rustDesk?.versionName === 'string' ? `${rustDesk.versionName}${typeof rustDesk.versionCode === 'number' ? ` (${rustDesk.versionCode})` : ''}` : 'Not reported' },
+    { key: 'permanent-password', label: 'Permanent password', value: rustDesk?.permanentPasswordState === 'set' ? 'Set' : rustDesk?.permanentPasswordState === 'not_set' ? 'Not set' : 'Unknown' },
     {
       key: 'is-ready',
       label: 'Screen sharing',

@@ -12,6 +12,21 @@ import javax.inject.Singleton
 
 @Singleton
 class RustDeskManagement @Inject constructor(@ApplicationContext private val context: Context) {
+    /** Returns only the normalized password state; older providers are reported as unknown. */
+    fun permanentPasswordState(): String {
+        if (!supported()) return "unknown"
+        return try {
+            val result = context.contentResolver.call(Uri.parse(URI), "getPermanentPasswordState", null, null)
+            when (result?.getString("state")) {
+                "set" -> "set"
+                "not_set" -> "not_set"
+                else -> "unknown"
+            }
+        } catch (_: RuntimeException) {
+            "unknown"
+        }
+    }
+
     fun supported(): Boolean = runCatching {
         context.packageName == "com.mdmesh.agent" &&
             context.packageManager.getPackageInfo(PACKAGE, 0).versionCode >= MIN_VERSION &&
